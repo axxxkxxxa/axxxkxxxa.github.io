@@ -130,6 +130,12 @@ function discoverBuildPhotos(rootDir: string): Record<CategorySlug, DiscoveredBu
   return result;
 }
 
+function buildResponsivePreloadTag(photo: DiscoveredBuildPhoto): string {
+  const stem = photo.filename.replace(/\.[^.]+$/, '');
+  const srcSet = `/photos/640/${stem}.webp 640w, /photos/1200/${stem}.webp 1200w, /photos/1920/${stem}.webp 1920w`;
+  return `    <link rel="preload" as="image" href="${escapeHtml(`/photos/1200/${stem}.webp`)}" imagesrcset="${escapeHtml(srcSet)}" imagesizes="(max-width: 640px) 92vw, (max-width: 1024px) 75vw, 900px" fetchpriority="high" />`;
+}
+
 function buildPersonEntity() {
   return {
     '@type': 'Person',
@@ -439,7 +445,7 @@ export default defineConfig(() => {
           if (homeLeadPhoto) {
             homeHtml = homeHtml.replace(
               '</head>',
-              `    <link rel="preload" as="image" href="${escapeHtml(homeLeadPhoto.publicPath)}" fetchpriority="high" />\n  </head>`
+              `${buildResponsivePreloadTag(homeLeadPhoto)}\n  </head>`
             );
           }
           fs.writeFileSync(indexHtmlPath, homeHtml, 'utf8');
@@ -522,7 +528,7 @@ export default defineConfig(() => {
             if (leadPhoto) {
               routeHtml = routeHtml.replace(
                 '</head>',
-                `    <link rel="preload" as="image" href="${escapeHtml(leadPhoto.publicPath)}" fetchpriority="high" />\n  </head>`
+                `${buildResponsivePreloadTag(leadPhoto)}\n  </head>`
               );
             }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AUTHOR_PROFILE } from '../data/portfolio';
 import { DOT_RGB_BURST_DURATION_MS } from '../utils/dotMatrixRgb';
 import { DotMatrixRgbText } from './DotMatrixRgbText';
@@ -10,12 +10,6 @@ interface TopBarProps {
   onToggleInfo: () => void;
   onBrandClick: () => void;
   onProjectsClick?: () => void;
-  /** Hides the TopBar wordmark while the preloader's flying logo is in transit */
-  brandHidden?: boolean;
-  /** Ref pointing to the exact wordmark span so the preloader lands pixel-perfectly */
-  brandTargetRef?: RefObject<HTMLSpanElement | null>;
-  /** Gently reveals INFO and PROJECTS once the preloader launches into flight */
-  controlsVisible?: boolean;
 }
 
 interface DotRgbBurstController {
@@ -66,9 +60,6 @@ export function TopBar({
   onToggleInfo,
   onBrandClick,
   onProjectsClick,
-  brandHidden = false,
-  brandTargetRef,
-  controlsVisible = true,
 }: TopBarProps) {
   const isInfoOpen = activeView === 'info';
   const infoRgb = useDotRgbBurst();
@@ -101,13 +92,7 @@ export function TopBar({
         data-rgb-burst={infoRgb.isBursting ? 'true' : 'false'}
         data-rgb-suppress-hover={infoRgb.isHoverSuppressed ? 'true' : 'false'}
         data-testid="nav-info-button"
-        className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-start px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
-        style={{
-          opacity: controlsVisible ? 1 : 0,
-          transform: controlsVisible
-            ? 'translate3d(0, 0, 0)'
-            : 'translate3d(0, -4px, 0)',
-        }}
+        className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-start px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
       >
         <DotMatrixRgbText label="INFO" />
       </button>
@@ -121,19 +106,17 @@ export function TopBar({
         className="absolute top-1/2 left-1/2 z-10 inline-flex h-[40px] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center overflow-visible px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68]"
       >
         <span
-          ref={brandTargetRef}
           data-testid="brand-logo-target"
           className="relative block w-[114px] sm:w-[140px] lg:w-[160px]"
-          style={{ opacity: brandHidden ? 0 : 1 }}
         >
-          {/* Visible dusty-rose base wordmark guarantees logo renders on iOS Safari even if mask layer defers */}
+          {/* Visible 7KB dusty-rose base wordmark guarantees instant render on every browser */}
           <img
             src={AUTHOR_PROFILE.logoSrc}
             alt={AUTHOR_PROFILE.brandName}
-            width={2400}
-            height={935}
+            width={AUTHOR_PROFILE.logoWidth}
+            height={AUTHOR_PROFILE.logoHeight}
             loading="eager"
-            decoding="sync"
+            decoding="async"
             fetchPriority="high"
             draggable={false}
             className="pointer-events-none block h-auto w-full select-none"
@@ -158,13 +141,7 @@ export function TopBar({
         data-rgb-burst={projectsRgb.isBursting ? 'true' : 'false'}
         data-rgb-suppress-hover={projectsRgb.isHoverSuppressed ? 'true' : 'false'}
         data-testid="nav-dialogue-link"
-        className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] items-center justify-end px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
-        style={{
-          opacity: controlsVisible ? 1 : 0,
-          transform: controlsVisible
-            ? 'translate3d(0, 0, 0)'
-            : 'translate3d(0, -4px, 0)',
-        }}
+        className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] items-center justify-end px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
       >
         <DotMatrixRgbText label="DIALOGUE" />
       </a>

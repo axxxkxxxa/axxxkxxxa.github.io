@@ -84,15 +84,49 @@ export function initAnalytics(measurementId: string): boolean {
   });
 
   const scriptId = 'ga4-gtag-script';
-  const existingGtagScript =
-    document.getElementById(scriptId) ||
-    document.querySelector('script[src*="googletagmanager.com/gtag/js"]');
-  if (!existingGtagScript) {
+  const injectGtagScript = () => {
+    const existingGtagScript =
+      document.getElementById(scriptId) ||
+      document.querySelector('script[src*="googletagmanager.com/gtag/js"]');
+    if (existingGtagScript) return;
     const script = document.createElement('script');
     script.id = scriptId;
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cleanId)}`;
     document.head.appendChild(script);
+  };
+
+  // Defer third-party analytics out of the critical path (load + 2.5s OR first user interaction)
+  let scriptScheduled = false;
+  let timerId: number | null = null;
+  const triggerOnce = () => {
+    if (scriptScheduled) return;
+    scriptScheduled = true;
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    window.removeEventListener('pointerdown', triggerOnce);
+    window.removeEventListener('keydown', triggerOnce);
+    window.removeEventListener('wheel', triggerOnce);
+    window.removeEventListener('touchstart', triggerOnce);
+    injectGtagScript();
+  };
+
+  window.addEventListener('pointerdown', triggerOnce, { once: true, passive: true });
+  window.addEventListener('keydown', triggerOnce, { once: true, passive: true });
+  window.addEventListener('wheel', triggerOnce, { once: true, passive: true });
+  window.addEventListener('touchstart', triggerOnce, { once: true, passive: true });
+
+  const scheduleAfterLoad = () => {
+    if (scriptScheduled) return;
+    timerId = window.setTimeout(triggerOnce, 2500);
+  };
+
+  if (document.readyState === 'complete') {
+    scheduleAfterLoad();
+  } else {
+    window.addEventListener('load', scheduleAfterLoad, { once: true });
   }
 
   return true;
