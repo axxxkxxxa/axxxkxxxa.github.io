@@ -1,4 +1,5 @@
 import { AUTHOR_PROFILE } from '../data/portfolio';
+import { trackPortfolioEvent } from '../utils/analytics';
 
 export function InfoView() {
   return (
@@ -28,6 +29,7 @@ export function InfoView() {
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-medium tracking-[0.14em] text-[#6E655E] sm:mt-10">
           <a
             href={`mailto:${AUTHOR_PROFILE.email}`}
+            onClick={() => trackPortfolioEvent('click_contact_email')}
             className="transition-colors duration-200 hover:text-[#B87B68] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68]"
           >
             {AUTHOR_PROFILE.email}
@@ -39,6 +41,7 @@ export function InfoView() {
             href={AUTHOR_PROFILE.telegramUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackPortfolioEvent('click_info_telegram')}
             className="transition-colors duration-200 hover:text-[#B87B68] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68]"
           >
             Telegram {AUTHOR_PROFILE.telegramHandle}

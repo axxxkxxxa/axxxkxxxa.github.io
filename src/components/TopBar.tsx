@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { AUTHOR_PROFILE } from '../data/portfolio';
-import { SplitSliceText } from './SplitSliceText';
+import { DotMatrixRgbText } from './DotMatrixRgbText';
 
 export type ActiveView = 'gallery' | 'info';
 
@@ -8,6 +8,7 @@ interface TopBarProps {
   activeView: ActiveView;
   onToggleInfo: () => void;
   onBrandClick: () => void;
+  onProjectsClick?: () => void;
   /** Hides the TopBar wordmark while the preloader's flying logo is in transit */
   brandHidden?: boolean;
   /** Ref pointing to the exact wordmark span so the preloader lands pixel-perfectly */
@@ -20,6 +21,7 @@ export function TopBar({
   activeView,
   onToggleInfo,
   onBrandClick,
+  onProjectsClick,
   brandHidden = false,
   brandTargetRef,
   controlsVisible = true,
@@ -28,7 +30,7 @@ export function TopBar({
 
   return (
     <header className="relative z-20 flex h-[64px] w-full shrink-0 items-center justify-between px-5 sm:h-[82px] sm:px-9 lg:h-[88px] lg:px-11">
-      {/* Left Zone: INFO with split-slice kinetic flip */}
+      {/* Left Zone: INFO with LED dot-matrix RGB hover sweep */}
       <button
         type="button"
         onClick={onToggleInfo}
@@ -39,7 +41,8 @@ export function TopBar({
             : 'Open author info'
         }
         data-active={isInfoOpen ? 'true' : 'false'}
-        className="split-slice-trigger font-dot relative z-10 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-start px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
+        data-testid="nav-info-button"
+        className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-start px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
         style={{
           opacity: controlsVisible ? 1 : 0,
           transform: controlsVisible
@@ -47,7 +50,7 @@ export function TopBar({
             : 'translate3d(0, -4px, 0)',
         }}
       >
-        <SplitSliceText label="INFO" />
+        <DotMatrixRgbText label="INFO" />
       </button>
 
       {/* Center Zone: Mathematically locked to exact 50% viewport center on mobile & desktop */}
@@ -84,13 +87,15 @@ export function TopBar({
         </span>
       </button>
 
-      {/* Right Zone: PROJECTS with matching split-slice kinetic flip -> Telegram */}
+      {/* Right Zone: PROJECTS with matching LED dot-matrix RGB hover sweep -> Telegram */}
       <a
         href={AUTHOR_PROFILE.telegramUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={onProjectsClick}
         aria-label="Projects — Open Telegram channel in a new tab"
-        className="split-slice-trigger font-dot relative z-10 inline-flex min-h-[40px] items-center justify-end px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
+        data-testid="nav-projects-link"
+        className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] items-center justify-end px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
         style={{
           opacity: controlsVisible ? 1 : 0,
           transform: controlsVisible
@@ -98,7 +103,7 @@ export function TopBar({
             : 'translate3d(0, -4px, 0)',
         }}
       >
-        <SplitSliceText label="PROJECTS" />
+        <DotMatrixRgbText label="PROJECTS" />
       </a>
     </header>
   );

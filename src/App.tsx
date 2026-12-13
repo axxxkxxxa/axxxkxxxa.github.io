@@ -31,6 +31,12 @@ import {
   parsePortfolioRoute,
   resolveRouteSeoMetadata,
 } from './utils/seoRouting';
+import { GA_MEASUREMENT_ID } from './config/analytics';
+import {
+  initAnalytics,
+  trackPageView,
+  trackPortfolioEvent,
+} from './utils/analytics';
 
 interface TouchDragTracker {
   startX: number;
@@ -169,13 +175,19 @@ export default function App() {
     []
   );
 
-  // Keep <title>, description, OpenGraph, and canonical URL synced to current section
+  // Initialize Google Analytics 4 once (safe no-op until GA_MEASUREMENT_ID is set)
+  useEffect(() => {
+    initAnalytics(GA_MEASUREMENT_ID);
+  }, []);
+
+  // Keep <title>, description, OpenGraph, canonical URL, and GA4 SPA pageview synced
   useEffect(() => {
     const meta = resolveRouteSeoMetadata(
       { activeView, category: selectedCategory },
       preferRootPath
     );
     applyRouteSeoMetadata(meta);
+    trackPageView(meta.path, meta.title);
   }, [activeView, selectedCategory, preferRootPath]);
 
   // Support browser Back / Forward navigation across /, /close-focus, /outdoor, /fantasy, /info
@@ -208,6 +220,7 @@ export default function App() {
       setSelectedCategory(nextCategory);
       setActiveView('gallery');
       syncBrowserUrl({ activeView: 'gallery', category: nextCategory }, false);
+      trackPortfolioEvent('select_category', { category: nextCategory });
 
       if (categoryTimerRef.current !== null) {
         window.clearTimeout(categoryTimerRef.current);
@@ -298,6 +311,7 @@ export default function App() {
         engineRef.current.snapImmediately();
         setPreferRootPath(false);
         syncBrowserUrl({ activeView: 'info', category: selectedCategory }, false);
+        trackPortfolioEvent('open_info');
         return 'info';
       }
       syncBrowserUrl(
@@ -313,6 +327,10 @@ export default function App() {
     setPreferRootPath(true);
     syncBrowserUrl({ activeView: 'gallery', category: selectedCategory }, selectedCategory === 'close-focus');
   }, [selectedCategory, syncBrowserUrl]);
+
+  const handleProjectsClick = useCallback(() => {
+    trackPortfolioEvent('click_projects_telegram');
+  }, []);
 
   // Desktop MacBook trackpad & mouse wheel -> continuous silky virtual scroll
   useEffect(() => {
@@ -455,6 +473,21 @@ export default function App() {
   };
 
   const activeWork = activeWorks[currentIndex] ?? activeWorks[0];
+
+  // Track artwork views after the visitor rests on a frame for 1.2s (ignores fast scrubbing)
+  useEffect(() => {
+    if (preloadPhase !== 'ready' || activeView !== 'gallery' || !activeWork) {
+      return;
+    }
+    const viewTimer = window.setTimeout(() => {
+      trackPortfolioEvent('view_artwork', {
+        artwork_title: activeWork.title || activeWork.orderKey,
+        category: displayedCategory,
+        frame_index: currentIndex + 1,
+      });
+    }, 1200);
+    return () => window.clearTimeout(viewTimer);
+  }, [preloadPhase, activeView, activeWork, displayedCategory, currentIndex]);
 
   // Experimental chameleon paper: slowly adapts the gallery wall & subtle aura
   // to the chromatic mood of the photograph the viewer settles on
@@ -632,13 +665,14 @@ export default function App() {
         }}
       >
         <TopBar
-        activeView={activeView}
-        onToggleInfo={handleToggleInfo}
-        onBrandClick={handleBrandClick}
-        brandHidden={preloadPhase !== 'ready'}
-        brandTargetRef={brandTargetRef}
-        controlsVisible={isStageRevealed}
-      />
+          activeView={activeView}
+          onToggleInfo={handleToggleInfo}
+          onBrandClick={handleBrandClick}
+          onProjectsClick={handleProjectsClick}
+          brandHidden={preloadPhase !== 'ready'}
+          brandTargetRef={brandTargetRef}
+          controlsVisible={isStageRevealed}
+        />
 
       {/* Centered exhibition axis with strictly locked heights so labels NEVER jump across portrait & landscape */}
       <main
