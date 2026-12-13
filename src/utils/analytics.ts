@@ -2,7 +2,7 @@ export type PortfolioAnalyticsEvent =
   | 'select_category'
   | 'view_artwork'
   | 'open_info'
-  | 'click_projects_telegram'
+  | 'click_dialogue_telegram'
   | 'click_contact_email'
   | 'click_info_telegram';
 
@@ -81,7 +81,6 @@ export function initAnalytics(measurementId: string): boolean {
   // Disable automatic initial page_view so SPA route changes send exact deduplicated views
   window.gtag('config', cleanId, {
     send_page_view: false,
-    anonymize_ip: true,
   });
 
   const scriptId = 'ga4-gtag-script';

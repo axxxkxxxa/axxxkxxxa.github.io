@@ -1,4 +1,17 @@
 User-agent: *
 Allow: /
 
+# Explicitly allow live AI search crawlers for attribution and portfolio links
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
 Sitemap: https://axxxkxxxa.com/sitemap.xml

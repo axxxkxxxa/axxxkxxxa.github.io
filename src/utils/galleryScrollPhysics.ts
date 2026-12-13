@@ -99,6 +99,13 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
     inertiaDirection: 1,
   };
 
+  const wakeListeners = new Set<() => void>();
+  function notifyWake() {
+    for (const listener of wakeListeners) {
+      listener();
+    }
+  }
+
   function normalizeWheelDelta(deltaX: number, deltaY: number, deltaMode = 0): {
     delta: number;
     axis: ScrollAxis;
@@ -115,6 +122,24 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
   return {
     getState(): Readonly<ContinuousScrollState> {
       return state;
+    },
+
+    subscribe(listener: () => void): () => void {
+      wakeListeners.add(listener);
+      return () => {
+        wakeListeners.delete(listener);
+      };
+    },
+
+    /** Returns true while animation, drag, or pending magnetic snap needs rAF ticks */
+    hasPendingWork(): boolean {
+      if (state.isDragging) return true;
+      if (Math.abs(state.target - state.position) >= 0.0004) return true;
+      if (!state.snappedForGesture) {
+        const offset = Math.abs(state.target - state.gestureAnchor);
+        if (offset > 0.0005 && offset < 0.9995) return true;
+      }
+      return false;
     },
 
     /**
@@ -169,6 +194,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
         state.target = state.gestureAnchor + dir;
         state.snappedForGesture = true;
         state.inertiaDirection = dir;
+        notifyWake();
         return;
       }
 
@@ -191,6 +217,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
         state.snappedForGesture = true;
         state.inertiaDirection = commitDir;
       }
+      notifyWake();
     },
 
     /** Begins a direct mobile horizontal touch drag */
@@ -199,6 +226,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
       state.axis = 'horizontal';
       state.gestureAnchor = Math.round(state.target);
       state.snappedForGesture = false;
+      notifyWake();
     },
 
     /** Updates continuous horizontal reveal directly under the user's thumb */
@@ -210,6 +238,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
         state.direction = progress > 0 ? 1 : -1;
       }
       state.target = state.gestureAnchor + progress;
+      notifyWake();
     },
 
     /** Ends mobile drag and magnetically snaps to next/prev or springs back */
@@ -230,6 +259,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
       } else {
         state.target = state.gestureAnchor;
       }
+      notifyWake();
     },
 
     /** Imperative step from keyboard arrows, prev/next buttons, or frame click */
@@ -240,6 +270,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
       state.direction = dir;
       state.axis = axis;
       state.snappedForGesture = false;
+      notifyWake();
     },
 
     /**
@@ -291,6 +322,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
       state.gestureAnchor = snapped;
       state.isDragging = false;
       state.snappedForGesture = false;
+      notifyWake();
     },
 
     /** Resets continuous track cleanly when switching portfolio categories */
@@ -304,6 +336,7 @@ export function createContinuousScrollEngine(config: ContinuousScrollConfig = {}
       state.snappedForGesture = false;
       state.lastWheelTime = -Infinity;
       state.trailingAbsDelta = 0;
+      notifyWake();
     },
   };
 }

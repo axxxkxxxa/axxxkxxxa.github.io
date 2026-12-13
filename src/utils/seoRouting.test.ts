@@ -65,7 +65,9 @@ test('resolveRouteSeoMetadata produces concise titles, descriptions, and canonic
   assert.ok(home.title.includes('AxxxKxxxA'));
   assert.ok(home.title.includes('Karina Aleksandrova'));
   assert.ok(home.title.length >= 30 && home.title.length <= 60);
-  assert.ok(home.description.length >= 120 && home.description.length <= 165);
+  assert.ok(home.description.length >= 120 && home.description.length <= 175);
+  assert.ok(home.description.includes('PhotoVogue'));
+  assert.equal(home.description.includes('35AWARDS'), false);
 
   const info = resolveRouteSeoMetadata({
     activeView: 'info',
@@ -73,10 +75,18 @@ test('resolveRouteSeoMetadata produces concise titles, descriptions, and canonic
   });
   assert.equal(info.canonicalUrl, 'https://axxxkxxxa.com/info');
   assert.ok(info.description.toLowerCase().includes('prints'));
+  assert.equal(info.description.includes('35AWARDS'), false);
 
   const outdoor = resolveRouteSeoMetadata({
     activeView: 'gallery',
     category: 'outdoor',
   });
   assert.equal(outdoor.canonicalUrl, 'https://axxxkxxxa.com/outdoor');
+
+  const fantasy = resolveRouteSeoMetadata({
+    activeView: 'gallery',
+    category: 'fantasy',
+  });
+  assert.equal(fantasy.canonicalUrl, 'https://axxxkxxxa.com/fantasy');
+  assert.equal(fantasy.description.includes('35AWARDS'), false);
 });

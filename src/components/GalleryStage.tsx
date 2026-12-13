@@ -15,6 +15,8 @@ export interface ScrollEngineHandle {
     axis: ScrollAxis;
   };
   tick: (now: number, dtMs: number) => boolean;
+  subscribe: (listener: () => void) => () => void;
+  hasPendingWork: () => boolean;
 }
 
 interface GalleryStageProps {
@@ -27,6 +29,7 @@ interface GalleryStageProps {
 }
 
 const SLIDING_WINDOW_RADIUS = 2;
+const VIRTUALIZATION_THRESHOLD = 16;
 
 export function GalleryStage({
   works,
@@ -56,16 +59,18 @@ export function GalleryStage({
     aspectRatiosRef.current = works.map((w) => w.aspectRatio);
   }, [works]);
 
-  // Bounded circular DOM window (max 5 <img> nodes even with 200+ photos)
-  const mountedIndices = useMemo(
-    () =>
-      computeActiveWindowIndices(
-        windowCenterIndex,
-        works.length,
-        SLIDING_WINDOW_RADIUS
-      ),
-    [windowCenterIndex, works.length]
-  );
+  // Mount all works for compact series (<= 16) so every <img> is present for crawlers
+  // with lazy loading on distant frames; engage circular ±2 window on large archives.
+  const mountedIndices = useMemo(() => {
+    if (works.length <= VIRTUALIZATION_THRESHOLD) {
+      return works.map((_, idx) => idx);
+    }
+    return computeActiveWindowIndices(
+      windowCenterIndex,
+      works.length,
+      SLIDING_WINDOW_RADIUS
+    );
+  }, [windowCenterIndex, works]);
 
   // Imperatively applies GPU compositor styles at 60-120fps without React re-renders
   const applyVisualFrame = () => {
@@ -107,6 +112,7 @@ export function GalleryStage({
       if (!layer) continue;
 
       if (visual.isSettled) {
+        layer.style.willChange = 'auto';
         if (i === visual.underIndex) {
           layer.style.visibility = 'visible';
           layer.style.zIndex = '2';
@@ -128,6 +134,7 @@ export function GalleryStage({
         const scale = 1 - eased * 0.032;
         const opacity = 1 - eased * 0.42;
 
+        layer.style.willChange = 'transform, opacity';
         layer.style.visibility = 'visible';
         layer.style.zIndex = '1';
         layer.style.opacity = opacity.toFixed(4);
@@ -140,6 +147,7 @@ export function GalleryStage({
         const enterDrift = dir * (1 - eased) * 28;
         const enterScale = 1 + (1 - eased) * 0.068;
 
+        layer.style.willChange = 'transform, clip-path';
         layer.style.visibility = 'visible';
         layer.style.zIndex = '2';
         layer.style.opacity = '1';
@@ -158,6 +166,7 @@ export function GalleryStage({
           layer.style.transform = `translate3d(0px, ${enterDrift.toFixed(2)}px, 0px) scale(${enterScale.toFixed(4)})`;
         }
       } else {
+        layer.style.willChange = 'auto';
         layer.style.visibility = 'hidden';
         layer.style.zIndex = '0';
         layer.style.opacity = '0';
@@ -211,14 +220,13 @@ export function GalleryStage({
     return () => observer.disconnect();
   }, []);
 
-  // Continuous 60-120fps lerp loop driving the silky half-to-whole reveal
+  // Demand-driven 60-120fps rAF loop: wakes on scroll/swipe/step and sleeps at 0% CPU when settled
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
 
-    applyVisualFrame();
-
     const loop = (now: number) => {
+      rafId = 0;
       const dt = now - lastTime;
       lastTime = now;
 
@@ -227,11 +235,29 @@ export function GalleryStage({
         applyVisualFrame();
       }
 
+      if (moved || engine.hasPendingWork()) {
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const wake = () => {
+      if (rafId !== 0) return;
+      lastTime = performance.now();
       rafId = window.requestAnimationFrame(loop);
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    applyVisualFrame();
+    if (engine.hasPendingWork()) {
+      wake();
+    }
+
+    const unsubscribe = engine.subscribe(wake);
+    return () => {
+      unsubscribe();
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, [engine, categoryKey]);
 
   const handleFrameClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -263,6 +289,15 @@ export function GalleryStage({
           if (!work) return null;
           const broken = Boolean(failedImages[work.id]);
           const isPrimary = index === windowCenterIndex;
+          const total = works.length;
+          const cyclicDist = Math.min(
+            Math.abs(index - windowCenterIndex),
+            total - Math.abs(index - windowCenterIndex)
+          );
+          const isImmediateNeighbor = cyclicDist <= 1;
+          const intrinsicWidth = 1800;
+          const intrinsicHeight = Math.round(intrinsicWidth / (work.aspectRatio || 1.333));
+
           return (
             <div
               key={work.id}
@@ -273,7 +308,7 @@ export function GalleryStage({
                   delete layerRefs.current[index];
                 }
               }}
-              className="absolute inset-0 h-full w-full overflow-hidden will-change-transform"
+              className="absolute inset-0 h-full w-full overflow-hidden"
               style={{
                 visibility: isPrimary ? 'visible' : 'hidden',
                 zIndex: isPrimary ? 2 : 0,
@@ -290,9 +325,12 @@ export function GalleryStage({
                 <img
                   src={work.src}
                   alt={work.alt}
+                  width={intrinsicWidth}
+                  height={intrinsicHeight}
                   draggable={false}
-                  decoding="sync"
-                  fetchPriority={isPrimary ? 'high' : 'auto'}
+                  loading={isPrimary || isImmediateNeighbor ? 'eager' : 'lazy'}
+                  decoding={isPrimary ? 'sync' : 'async'}
+                  fetchPriority={isPrimary ? 'high' : 'low'}
                   onLoad={(e) => handleImageLoad(index, e)}
                   onError={() =>
                     setFailedImages((prev) => ({ ...prev, [work.id]: true }))

@@ -57,15 +57,33 @@ body {
 }
 
 /*
- * LED Dot-Matrix RGB Scan Wave for INFO & PROJECTS
- * Keeps dot glyphs rock-steady while a crisp R -> G -> B chromatic pulse sweeps left-to-right.
+ * Luxury Holographic Foil Iridescent Glint for INFO & DIALOGUE
+ * Keeps the majority of each letter grounded in warm charcoal ink (#2B2522)
+ * while narrow diagonal pearl/opal/champagne/iris specular bands catch only
+ * partial corners of individual dot-matrix glyphs asynchronously.
+ * Touch devices never stick on :hover; taps play a finite 2s shimmer & dissolve.
  */
-@keyframes dot-rgb-matrix-scan {
+@keyframes dot-holo-drift-a {
   0% {
-    background-position: 100% 50%;
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
   }
   100% {
-    background-position: 0% 50%;
+    background-position: 0% 0%;
+  }
+}
+
+@keyframes dot-holo-drift-b {
+  0% {
+    background-position: 100% 0%;
+  }
+  50% {
+    background-position: 0% 100%;
+  }
+  100% {
+    background-position: 100% 0%;
   }
 }
 
@@ -77,86 +95,128 @@ body {
 }
 
 .dot-rgb-base,
-.dot-rgb-echo,
-.dot-rgb-wave {
+.dot-rgb-matrix {
   grid-area: 1 / 1;
   display: inline-block;
 }
 
 .dot-rgb-base {
   color: var(--ink-primary);
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms ease;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), color 240ms ease;
 }
 
 .dot-rgb-trigger[data-active="true"] .dot-rgb-base {
   color: var(--brand-rose-hover);
 }
 
-.dot-rgb-echo {
+.dot-rgb-matrix {
   pointer-events: none;
   opacity: 0;
-  transition:
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, opacity;
+  transition: opacity 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
 }
 
-.dot-rgb-echo-r {
-  color: #ff2a3c;
-  transform: translate3d(0px, 0, 0);
-}
-
-.dot-rgb-echo-b {
-  color: #1e6bff;
-  transform: translate3d(0px, 0, 0);
-}
-
-.dot-rgb-wave {
-  pointer-events: none;
-  opacity: 0;
+.dot-rgb-char {
+  display: inline-block;
   color: transparent;
   -webkit-text-fill-color: transparent;
   -webkit-background-clip: text;
   background-clip: text;
-  background-image: linear-gradient(
-    98deg,
-    #2b2522 0%,
-    #2b2522 10%,
-    #ff2a3c 22%,
-    #00c853 36%,
-    #1e6bff 50%,
-    #ff2a3c 64%,
-    #00c853 78%,
-    #1e6bff 90%,
-    #2b2522 100%
-  );
-  background-size: 300% 100%;
-  background-position: 100% 50%;
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: background-position, opacity;
+  background-size: 250% 250%;
+  animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
 }
 
-.dot-rgb-trigger:hover .dot-rgb-base,
-.dot-rgb-trigger:focus-visible .dot-rgb-base {
+/* Each track uses a distinct diagonal angle & refined holographic pearl-foil band inside warm charcoal ink */
+.dot-rgb-char-v0 {
+  background-image: linear-gradient(
+    126deg,
+    #2b2522 0%,
+    #2b2522 28%,
+    #d66d98 39%,
+    #d9a048 48%,
+    #3ab5a3 57%,
+    #5870de 66%,
+    #2b2522 76%,
+    #2b2522 100%
+  );
+  animation-name: dot-holo-drift-a;
+}
+
+.dot-rgb-char-v1 {
+  background-image: linear-gradient(
+    54deg,
+    #2b2522 0%,
+    #2b2522 26%,
+    #5870de 38%,
+    #3ab5a3 48%,
+    #d9a048 58%,
+    #d66d98 67%,
+    #2b2522 78%,
+    #2b2522 100%
+  );
+  animation-name: dot-holo-drift-b;
+}
+
+.dot-rgb-char-v2 {
+  background-image: linear-gradient(
+    144deg,
+    #2b2522 0%,
+    #2b2522 30%,
+    #3ab5a3 42%,
+    #5870de 52%,
+    #d66d98 62%,
+    #2b2522 74%,
+    #2b2522 100%
+  );
+  animation-name: dot-holo-drift-a;
+}
+
+.dot-rgb-char-v3 {
+  background-image: linear-gradient(
+    68deg,
+    #2b2522 0%,
+    #2b2522 27%,
+    #d9a048 39%,
+    #d66d98 49%,
+    #5870de 59%,
+    #3ab5a3 68%,
+    #2b2522 78%,
+    #2b2522 100%
+  );
+  animation-name: dot-holo-drift-b;
+}
+
+/* Finite 2-second burst on tap or click (both mobile & desktop) */
+.dot-rgb-trigger[data-rgb-burst="true"] .dot-rgb-base,
+.dot-rgb-trigger:focus-visible:not([data-rgb-suppress-hover="true"]) .dot-rgb-base {
   opacity: 0;
 }
 
-.dot-rgb-trigger:hover .dot-rgb-echo-r,
-.dot-rgb-trigger:focus-visible .dot-rgb-echo-r {
-  opacity: 0.24;
-  transform: translate3d(-0.7px, 0, 0);
-}
-
-.dot-rgb-trigger:hover .dot-rgb-echo-b,
-.dot-rgb-trigger:focus-visible .dot-rgb-echo-b {
-  opacity: 0.24;
-  transform: translate3d(0.7px, 0, 0);
-}
-
-.dot-rgb-trigger:hover .dot-rgb-wave,
-.dot-rgb-trigger:focus-visible .dot-rgb-wave {
+.dot-rgb-trigger[data-rgb-burst="true"] .dot-rgb-matrix,
+.dot-rgb-trigger:focus-visible:not([data-rgb-suppress-hover="true"]) .dot-rgb-matrix {
   opacity: 1;
-  animation: dot-rgb-matrix-scan 1.45s linear infinite;
+}
+
+.dot-rgb-trigger[data-rgb-burst="true"] .dot-rgb-char,
+.dot-rgb-trigger:focus-visible:not([data-rgb-suppress-hover="true"]) .dot-rgb-char {
+  animation-play-state: running;
+}
+
+/* True pointer hover only (prevents mobile sticky :hover after tapping) */
+@media (hover: hover) and (pointer: fine) {
+  .dot-rgb-trigger:hover:not([data-rgb-suppress-hover="true"]) .dot-rgb-base {
+    opacity: 0;
+  }
+
+  .dot-rgb-trigger:hover:not([data-rgb-suppress-hover="true"]) .dot-rgb-matrix {
+    opacity: 1;
+  }
+
+  .dot-rgb-trigger:hover:not([data-rgb-suppress-hover="true"]) .dot-rgb-char {
+    animation-play-state: running;
+  }
 }
 
 /*
@@ -366,9 +426,7 @@ body {
     animation-duration: 140ms !important;
   }
 
-  .dot-rgb-trigger:hover .dot-rgb-wave,
-  .dot-rgb-trigger:focus-visible .dot-rgb-wave {
-    animation: none !important;
-    background-position: 42% 50%;
+  .dot-rgb-char {
+    animation-play-state: paused !important;
   }
 }

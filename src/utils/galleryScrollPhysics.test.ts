@@ -128,3 +128,29 @@ test('resetTo cleanly resets continuous position and gesture state for category 
   assert.equal(engine.getState().gestureAnchor, 0);
   assert.equal(engine.getState().snappedForGesture, false);
 });
+
+test('subscribe wakes rAF on user input and hasPendingWork returns false once settled', () => {
+  const engine = createContinuousScrollEngine({ lerpFactor: 0.4 });
+  let wakeCount = 0;
+  const unsubscribe = engine.subscribe(() => {
+    wakeCount += 1;
+  });
+
+  assert.equal(engine.hasPendingWork(), false);
+
+  engine.step(1, 'vertical');
+  assert.equal(wakeCount, 1);
+  assert.equal(engine.hasPendingWork(), true);
+
+  let now = 100;
+  for (let i = 0; i < 60; i += 1) {
+    now += 16;
+    engine.tick(now, 16);
+  }
+  assert.equal(engine.getState().position, 1);
+  assert.equal(engine.hasPendingWork(), false);
+
+  unsubscribe();
+  engine.step(1, 'vertical');
+  assert.equal(wakeCount, 1);
+});

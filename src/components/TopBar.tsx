@@ -1,5 +1,6 @@
-import type { RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTHOR_PROFILE } from '../data/portfolio';
+import { DOT_RGB_BURST_DURATION_MS } from '../utils/dotMatrixRgb';
 import { DotMatrixRgbText } from './DotMatrixRgbText';
 
 export type ActiveView = 'gallery' | 'info';
@@ -17,6 +18,49 @@ interface TopBarProps {
   controlsVisible?: boolean;
 }
 
+interface DotRgbBurstController {
+  isBursting: boolean;
+  isHoverSuppressed: boolean;
+  triggerBurst: () => void;
+  handlePointerLeave: () => void;
+}
+
+function useDotRgbBurst(): DotRgbBurstController {
+  const [isBursting, setIsBursting] = useState(false);
+  const [isHoverSuppressed, setIsHoverSuppressed] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const clearBurstTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearBurstTimer, [clearBurstTimer]);
+
+  const triggerBurst = useCallback(() => {
+    clearBurstTimer();
+    setIsBursting(true);
+    setIsHoverSuppressed(true);
+    timerRef.current = window.setTimeout(() => {
+      setIsBursting(false);
+      timerRef.current = null;
+    }, DOT_RGB_BURST_DURATION_MS);
+  }, [clearBurstTimer]);
+
+  const handlePointerLeave = useCallback(() => {
+    setIsHoverSuppressed(false);
+  }, []);
+
+  return {
+    isBursting,
+    isHoverSuppressed,
+    triggerBurst,
+    handlePointerLeave,
+  };
+}
+
 export function TopBar({
   activeView,
   onToggleInfo,
@@ -27,13 +71,26 @@ export function TopBar({
   controlsVisible = true,
 }: TopBarProps) {
   const isInfoOpen = activeView === 'info';
+  const infoRgb = useDotRgbBurst();
+  const projectsRgb = useDotRgbBurst();
+
+  const handleInfoClick = () => {
+    infoRgb.triggerBurst();
+    onToggleInfo();
+  };
+
+  const handleProjectsClick = () => {
+    projectsRgb.triggerBurst();
+    onProjectsClick?.();
+  };
 
   return (
     <header className="relative z-20 flex h-[64px] w-full shrink-0 items-center justify-between px-5 sm:h-[82px] sm:px-9 lg:h-[88px] lg:px-11">
-      {/* Left Zone: INFO with LED dot-matrix RGB hover sweep */}
+      {/* Left Zone: INFO with organic per-letter RGB matrix (desktop hover + 2s tap/click burst) */}
       <button
         type="button"
-        onClick={onToggleInfo}
+        onClick={handleInfoClick}
+        onPointerLeave={infoRgb.handlePointerLeave}
         aria-pressed={isInfoOpen}
         aria-label={
           isInfoOpen
@@ -41,6 +98,8 @@ export function TopBar({
             : 'Open author info'
         }
         data-active={isInfoOpen ? 'true' : 'false'}
+        data-rgb-burst={infoRgb.isBursting ? 'true' : 'false'}
+        data-rgb-suppress-hover={infoRgb.isHoverSuppressed ? 'true' : 'false'}
         data-testid="nav-info-button"
         className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-start px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
         style={{
@@ -87,14 +146,17 @@ export function TopBar({
         </span>
       </button>
 
-      {/* Right Zone: PROJECTS with matching LED dot-matrix RGB hover sweep -> Telegram */}
+      {/* Right Zone: DIALOGUE with matching holographic foil glint -> Telegram */}
       <a
         href={AUTHOR_PROFILE.telegramUrl}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={onProjectsClick}
-        aria-label="Projects — Open Telegram channel in a new tab"
-        data-testid="nav-projects-link"
+        onClick={handleProjectsClick}
+        onPointerLeave={projectsRgb.handlePointerLeave}
+        aria-label="Dialogue — Open Telegram in a new tab"
+        data-rgb-burst={projectsRgb.isBursting ? 'true' : 'false'}
+        data-rgb-suppress-hover={projectsRgb.isHoverSuppressed ? 'true' : 'false'}
+        data-testid="nav-dialogue-link"
         className="dot-rgb-trigger font-dot relative z-10 inline-flex min-h-[40px] items-center justify-end px-1 text-[11.5px] font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-[opacity,transform] duration-[780ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B87B68] sm:text-[12.5px]"
         style={{
           opacity: controlsVisible ? 1 : 0,
@@ -103,7 +165,7 @@ export function TopBar({
             : 'translate3d(0, -4px, 0)',
         }}
       >
-        <DotMatrixRgbText label="PROJECTS" />
+        <DotMatrixRgbText label="DIALOGUE" />
       </a>
     </header>
   );

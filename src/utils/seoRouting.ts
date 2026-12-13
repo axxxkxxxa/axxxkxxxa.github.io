@@ -19,33 +19,33 @@ export const SITE_CANONICAL_ORIGIN = 'https://axxxkxxxa.com';
 const ROUTE_SEO_TABLE: Record<string, Omit<RouteSeoMetadata, 'canonicalUrl'>> = {
   '/': {
     path: '/',
-    title: 'AxxxKxxxA — Karina Aleksandrova, Award-Winning Photographer',
+    title: 'AxxxKxxxA — Karina Aleksandrova, Fine Art Photographer',
     description:
-      'Award-winning still life, food, abstract & fine art photographer Karina Aleksandrova (AxxxKxxxA). Published in Vogue, 1x & 35AWARDS. Prints & remote shoots.',
+      'Still life, food, abstract & fine art photographer Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS. Commissions, prints & licensing.',
   },
   '/close-focus': {
     path: '/close-focus',
     title: 'Close Focus — Still Life & Food Photography | AxxxKxxxA',
     description:
-      'Close Focus still life, food, botanical, and abstract photography by Karina Aleksandrova (AxxxKxxxA). Commercial product shoots, fine art prints & interior art licensing.',
+      'Close Focus still life, food, botanical, and abstract photography by Karina Aleksandrova (AxxxKxxxA). Remote commissions, archival fine art prints & licensing.',
   },
   '/outdoor': {
     path: '/outdoor',
     title: 'Outdoor — Fine Art & Monochrome Photography | AxxxKxxxA',
     description:
-      'Outdoor fine art, architectural abstract, and black-and-white editorial photography by Karina Aleksandrova (AxxxKxxxA). Archival prints & digital licensing worldwide.',
+      'Outdoor fine art, architectural geometry, and black-and-white editorial photography by Karina Aleksandrova (AxxxKxxxA). Archival prints & licensing worldwide.',
   },
   '/fantasy': {
     path: '/fantasy',
-    title: 'Fantasy — Conceptual & Surreal Fine Art | AxxxKxxxA',
+    title: 'Fantasy — Conceptual & Surreal Visual Art | AxxxKxxxA',
     description:
-      'Conceptual, surreal, and editorial fine art photography by award-winning artist Karina Aleksandrova (AxxxKxxxA). Published in Vogue, 1x.com, 35AWARDS & VSCO.',
+      'Conceptual, surreal, and experimental visual art by Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS.',
   },
   '/info': {
     path: '/info',
-    title: 'Info & Prints — Karina Aleksandrova (AxxxKxxxA)',
+    title: 'Info, Recognition & Prints — Karina Aleksandrova (AxxxKxxxA)',
     description:
-      'About award-winning photographer Karina Aleksandrova (AxxxKxxxA). Remote still life, food & packaging shoots, plus fine art prints & digital art for luxury interiors.',
+      'About still life & fine art photographer Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS. Worldwide commissions, prints & licensing.',
   },
 };
 

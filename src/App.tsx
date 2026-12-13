@@ -70,9 +70,19 @@ export default function App() {
   );
   const [isCategoryFading, setIsCategoryFading] = useState<boolean>(false);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const skipIntroOnBoot = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') return true;
+      return window.sessionStorage.getItem('axxxkxxxa_intro_seen') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
   const [preloadPhase, setPreloadPhase] = useState<
     'loading' | 'flying' | 'ready'
-  >('loading');
+  >(skipIntroOnBoot ? 'ready' : 'loading');
   const [preloadProgress, setPreloadProgress] = useState<number>(0);
   const [isAssetsReady, setIsAssetsReady] = useState<boolean>(false);
   const [decodedAssetsCount, setDecodedAssetsCount] = useState<number>(0);
@@ -152,6 +162,11 @@ export default function App() {
   }, []);
 
   const handlePreloaderComplete = useCallback(() => {
+    try {
+      window.sessionStorage.setItem('axxxkxxxa_intro_seen', '1');
+    } catch {
+      // Ignore private-mode storage restrictions
+    }
     setPreloadPhase('ready');
   }, []);
 
@@ -329,7 +344,7 @@ export default function App() {
   }, [selectedCategory, syncBrowserUrl]);
 
   const handleProjectsClick = useCallback(() => {
-    trackPortfolioEvent('click_projects_telegram');
+    trackPortfolioEvent('click_dialogue_telegram');
   }, []);
 
   // Desktop MacBook trackpad & mouse wheel -> continuous silky virtual scroll
@@ -680,8 +695,10 @@ export default function App() {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`relative z-10 flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-5 pb-4 transition-[opacity,transform] duration-[920ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-9 sm:pb-6 lg:px-14 ${
-          activeView === 'gallery' ? 'touch-none' : ''
+        className={`relative z-10 flex w-full flex-1 flex-col items-center px-5 pb-4 transition-[opacity,transform] duration-[920ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-9 sm:pb-6 lg:px-14 ${
+          activeView === 'gallery'
+            ? 'justify-center overflow-hidden touch-none'
+            : 'justify-start overflow-y-auto overscroll-contain'
         } ${preloadPhase !== 'ready' ? 'pointer-events-none' : ''}`}
         style={{
           opacity: isStageRevealed ? 1 : 0,
@@ -751,7 +768,7 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="relative h-[62dvh] min-h-[300px] max-h-[600px] w-full max-w-[1000px]">
+          <div className="relative flex min-h-full w-full max-w-[920px] flex-col items-center">
             <InfoView key="info-mode" />
           </div>
         )}

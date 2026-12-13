@@ -21,9 +21,9 @@ interface PreloaderOverlayProps {
 
 type OverlayStage = 'filling' | 'poised' | 'flying';
 
-const MIN_FILL_DURATION_MS = 1150;
-const POISE_HOLD_MS = 180;
-const FLIGHT_DURATION_MS = 860;
+const MIN_FILL_DURATION_MS = 640;
+const POISE_HOLD_MS = 110;
+const FLIGHT_DURATION_MS = 660;
 
 export function PreloaderOverlay({
   progress,
