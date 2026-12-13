@@ -1,0 +1,265 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f7f4ef;
+  --ink-primary: #2b2522;
+  --ink-secondary: #6e655e;
+  --ink-muted: #9b9188;
+  --brand-rose: #ce9d8c;
+  --brand-rose-hover: #b87b68;
+  --hairline: rgba(43, 37, 34, 0.11);
+}
+
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  min-height: 100lvh;
+  overscroll-behavior: none;
+  background-color: var(--bg-canvas);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  min-height: 100lvh;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+}
+
+.font-editorial {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-ui {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-dot {
+  font-family: "Doto", monospace;
+  font-variation-settings: "ROND" 100;
+}
+
+/*
+ * Periodic dusty-rose daylight shimmer masked strictly to the AxxxKxxxA PNG lettering.
+ * Stays within a cohesive muted rosewood-to-pearl-blush corridor (#B27B6A -> #CE9D8C -> #E9C6B8).
+ */
+@keyframes brand-rose-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.brand-shimmer-surface {
+  background-image: linear-gradient(
+    112deg,
+    #b6806f 0%,
+    #ce9d8c 28%,
+    #e8c4b6 50%,
+    #ce9d8c 72%,
+    #b6806f 100%
+  );
+  background-size: 260% 100%;
+  background-position: 0% 50%;
+  animation: brand-rose-shimmer 7.6s ease-in-out infinite;
+  -webkit-mask-image: url("/logo-axxxkxxxa.png");
+  mask-image: url("/logo-axxxkxxxa.png");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+.preloader-logo-mask {
+  -webkit-mask-image: url("/logo-axxxkxxxa.png");
+  mask-image: url("/logo-axxxkxxxa.png");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+/*
+ * Split-Slice Kinetic Flip (Awwwards staggered two-half shear roll)
+ */
+.split-slice-trigger {
+  --slice-ease: cubic-bezier(0.76, 0, 0.24, 1);
+  --slice-duration: 460ms;
+  --slice-stagger: 68ms;
+}
+
+.split-slice-root {
+  position: relative;
+  display: inline-block;
+  line-height: 1.2;
+  padding-inline: 3px;
+  margin-inline: -3px;
+  overflow: hidden;
+}
+
+.split-slice-band {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.split-slice-top {
+  clip-path: inset(0% 0% 49.4% 0%);
+}
+
+.split-slice-bottom {
+  clip-path: inset(49.4% 0% 0% 0%);
+}
+
+.split-slice-face {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  transition: transform var(--slice-duration) var(--slice-ease);
+}
+
+.split-slice-top .split-slice-face {
+  transition-delay: 0ms;
+}
+
+.split-slice-bottom .split-slice-face {
+  transition-delay: var(--slice-stagger);
+}
+
+.split-slice-front {
+  color: var(--ink-primary);
+  transform: translate3d(0, 0%, 0) skewX(0deg);
+}
+
+.split-slice-top .split-slice-back {
+  color: var(--brand-rose-hover);
+  transform: translate3d(4px, 118%, 0) skewX(10deg);
+}
+
+.split-slice-bottom .split-slice-back {
+  color: var(--brand-rose-hover);
+  transform: translate3d(-4px, 118%, 0) skewX(-10deg);
+}
+
+.split-slice-trigger[data-active="true"] .split-slice-front {
+  color: var(--brand-rose-hover);
+}
+
+.split-slice-trigger[data-active="true"] .split-slice-back {
+  color: var(--ink-primary);
+}
+
+/* Muted editorial variant for category tabs (CLOSE FOCUS, OUTDOOR, FANTASY) */
+.split-slice-category .split-slice-front {
+  color: #968b82;
+}
+
+.split-slice-category .split-slice-back {
+  color: var(--brand-rose-hover);
+}
+
+.split-slice-category[data-active="true"] .split-slice-front,
+.split-slice-category[data-active="true"] .split-slice-back {
+  color: var(--brand-rose-hover);
+}
+
+.split-slice-trigger:hover .split-slice-top .split-slice-front,
+.split-slice-trigger:focus-visible .split-slice-top .split-slice-front {
+  transform: translate3d(-4px, -118%, 0) skewX(-10deg);
+}
+
+.split-slice-trigger:hover .split-slice-bottom .split-slice-front,
+.split-slice-trigger:focus-visible .split-slice-bottom .split-slice-front {
+  transform: translate3d(4px, -118%, 0) skewX(10deg);
+}
+
+.split-slice-trigger:hover .split-slice-top .split-slice-back,
+.split-slice-trigger:focus-visible .split-slice-top .split-slice-back,
+.split-slice-trigger:hover .split-slice-bottom .split-slice-back,
+.split-slice-trigger:focus-visible .split-slice-bottom .split-slice-back {
+  transform: translate3d(0, 0%, 0) skewX(0deg);
+}
+
+/* Subtle organic paper grain overlay for museum warmth */
+.paper-grain {
+  background-image: radial-gradient(rgba(43, 37, 34, 0.03) 0.5px, transparent 0.5px);
+  background-size: 24px 24px;
+}
+
+@keyframes stage-fade-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes caption-fade-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-stage-fade-in {
+  animation: stage-fade-in 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-caption-fade-in {
+  animation: caption-fade-in 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-shimmer-surface {
+    animation: none !important;
+    background-image: none;
+    background-color: var(--brand-rose);
+  }
+
+  .split-slice-face {
+    transition-duration: 140ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .animate-stage-fade-in,
+  .animate-caption-fade-in {
+    animation-duration: 140ms !important;
+  }
+}

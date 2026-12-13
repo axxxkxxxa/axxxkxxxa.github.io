@@ -1,0 +1,309 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PhotoWork } from '../data/portfolio';
+import {
+  computeTransitionVisualState,
+  type ScrollAxis,
+} from '../utils/galleryScrollPhysics';
+import { computeActiveWindowIndices } from '../utils/galleryImageWindow';
+import type { GalleryDirection } from '../utils/galleryNavigation';
+
+export interface ScrollEngineHandle {
+  getState: () => {
+    position: number;
+    target: number;
+    direction: GalleryDirection;
+    axis: ScrollAxis;
+  };
+  tick: (now: number, dtMs: number) => boolean;
+}
+
+interface GalleryStageProps {
+  works: PhotoWork[];
+  categoryKey: string;
+  engine: ScrollEngineHandle;
+  onDominantIndexChange: (index: number) => void;
+  onNext: () => void;
+  onPrev: () => void;
+}
+
+const SLIDING_WINDOW_RADIUS = 2;
+
+export function GalleryStage({
+  works,
+  categoryKey,
+  engine,
+  onDominantIndexChange,
+  onNext,
+  onPrev,
+}: GalleryStageProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLElement>(null);
+  const layerRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const stageSizeRef = useRef<{ width: number; height: number }>({
+    width: 960,
+    height: 520,
+  });
+  const lastDominantRef = useRef<number>(0);
+  const onDominantRef = useRef(onDominantIndexChange);
+  onDominantRef.current = onDominantIndexChange;
+
+  const [windowCenterIndex, setWindowCenterIndex] = useState<number>(0);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const aspectRatiosRef = useRef<number[]>(works.map((w) => w.aspectRatio));
+
+  // Keep natural aspect ratios synced immediately on category swap
+  useLayoutEffect(() => {
+    aspectRatiosRef.current = works.map((w) => w.aspectRatio);
+  }, [works]);
+
+  // Bounded circular DOM window (max 5 <img> nodes even with 200+ photos)
+  const mountedIndices = useMemo(
+    () =>
+      computeActiveWindowIndices(
+        windowCenterIndex,
+        works.length,
+        SLIDING_WINDOW_RADIUS
+      ),
+    [windowCenterIndex, works.length]
+  );
+
+  // Imperatively applies GPU compositor styles at 60-120fps without React re-renders
+  const applyVisualFrame = () => {
+    const frameEl = frameRef.current;
+    const stageEl = stageRef.current;
+    if (!frameEl || !stageEl || aspectRatiosRef.current.length === 0) return;
+
+    const { position, direction, axis } = engine.getState();
+    const { width: stageW, height: stageH } = stageSizeRef.current;
+
+    const visual = computeTransitionVisualState(
+      position,
+      direction,
+      aspectRatiosRef.current,
+      stageH,
+      stageW
+    );
+
+    frameEl.style.width = `${visual.frame.width}px`;
+    frameEl.style.height = `${visual.frame.height}px`;
+
+    stageEl.dataset.dominantIndex = String(visual.dominantIndex);
+    stageEl.dataset.reveal = visual.reveal.toFixed(3);
+    stageEl.dataset.axis = axis;
+
+    if (visual.dominantIndex !== lastDominantRef.current) {
+      lastDominantRef.current = visual.dominantIndex;
+      setWindowCenterIndex(visual.dominantIndex);
+      onDominantRef.current(visual.dominantIndex);
+    }
+
+    const isHorizontal = axis === 'horizontal';
+    const eased = visual.easedReveal;
+    const dir = visual.curtainDirection;
+
+    for (const key of Object.keys(layerRefs.current)) {
+      const i = Number(key);
+      const layer = layerRefs.current[i];
+      if (!layer) continue;
+
+      if (visual.isSettled) {
+        if (i === visual.underIndex) {
+          layer.style.visibility = 'visible';
+          layer.style.zIndex = '2';
+          layer.style.opacity = '1';
+          layer.style.clipPath = 'inset(0% 0% 0% 0%)';
+          layer.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
+        } else {
+          layer.style.visibility = 'hidden';
+          layer.style.zIndex = '0';
+          layer.style.opacity = '0';
+          layer.style.clipPath = 'inset(0% 0% 0% 0%)';
+          layer.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
+        }
+        continue;
+      }
+
+      if (i === visual.underIndex) {
+        const drift = -dir * eased * 26;
+        const scale = 1 - eased * 0.032;
+        const opacity = 1 - eased * 0.42;
+
+        layer.style.visibility = 'visible';
+        layer.style.zIndex = '1';
+        layer.style.opacity = opacity.toFixed(4);
+        layer.style.clipPath = 'inset(0% 0% 0% 0%)';
+        layer.style.transform = isHorizontal
+          ? `translate3d(${drift.toFixed(2)}px, 0px, 0px) scale(${scale.toFixed(4)})`
+          : `translate3d(0px, ${drift.toFixed(2)}px, 0px) scale(${scale.toFixed(4)})`;
+      } else if (i === visual.overIndex) {
+        const hiddenPct = ((1 - eased) * 100).toFixed(3);
+        const enterDrift = dir * (1 - eased) * 28;
+        const enterScale = 1 + (1 - eased) * 0.068;
+
+        layer.style.visibility = 'visible';
+        layer.style.zIndex = '2';
+        layer.style.opacity = '1';
+
+        if (isHorizontal) {
+          layer.style.clipPath =
+            dir > 0
+              ? `inset(0% 0% 0% ${hiddenPct}%)`
+              : `inset(0% ${hiddenPct}% 0% 0%)`;
+          layer.style.transform = `translate3d(${enterDrift.toFixed(2)}px, 0px, 0px) scale(${enterScale.toFixed(4)})`;
+        } else {
+          layer.style.clipPath =
+            dir > 0
+              ? `inset(${hiddenPct}% 0% 0% 0%)`
+              : `inset(0% 0% ${hiddenPct}% 0%)`;
+          layer.style.transform = `translate3d(0px, ${enterDrift.toFixed(2)}px, 0px) scale(${enterScale.toFixed(4)})`;
+        }
+      } else {
+        layer.style.visibility = 'hidden';
+        layer.style.zIndex = '0';
+        layer.style.opacity = '0';
+      }
+    }
+  };
+
+  // Automatically read every photo's real naturalWidth / naturalHeight
+  const handleImageLoad = (
+    index: number,
+    event: React.SyntheticEvent<HTMLImageElement>
+  ) => {
+    const img = event.currentTarget;
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const naturalAspect = img.naturalWidth / img.naturalHeight;
+      if (Math.abs((aspectRatiosRef.current[index] ?? 0) - naturalAspect) > 0.005) {
+        aspectRatiosRef.current[index] = naturalAspect;
+        applyVisualFrame();
+      }
+    }
+  };
+
+  // Repaint synchronously before browser paint whenever category or mounted window updates
+  useLayoutEffect(() => {
+    lastDominantRef.current = 0;
+    setWindowCenterIndex(0);
+    layerRefs.current = {};
+    applyVisualFrame();
+  }, [categoryKey, works]);
+
+  useLayoutEffect(() => {
+    applyVisualFrame();
+  }, [mountedIndices]);
+
+  // Measure fixed-height stage & keep responsive on resize
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        stageSizeRef.current = { width: rect.width, height: rect.height };
+        applyVisualFrame();
+      }
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Continuous 60-120fps lerp loop driving the silky half-to-whole reveal
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    applyVisualFrame();
+
+    const loop = (now: number) => {
+      const dt = now - lastTime;
+      lastTime = now;
+
+      const moved = engine.tick(now, dt);
+      if (moved) {
+        applyVisualFrame();
+      }
+
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [engine, categoryKey]);
+
+  const handleFrameClick = (event: React.MouseEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const clickRatio = (event.clientX - rect.left) / rect.width;
+    if (clickRatio < 0.36) {
+      onPrev();
+    } else {
+      onNext();
+    }
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      data-testid="gallery-stage"
+      data-category={categoryKey}
+      data-mounted-images={mountedIndices.length}
+      className="relative flex h-full w-full items-center justify-center overflow-hidden select-none"
+    >
+      <figure
+        ref={frameRef}
+        data-testid="gallery-frame"
+        onClick={handleFrameClick}
+        className="relative m-0 cursor-pointer overflow-hidden bg-transparent shadow-[0_18px_48px_-34px_rgba(43,37,34,0.28)]"
+      >
+        {mountedIndices.map((index) => {
+          const work = works[index];
+          if (!work) return null;
+          const broken = Boolean(failedImages[work.id]);
+          const isPrimary = index === windowCenterIndex;
+          return (
+            <div
+              key={work.id}
+              ref={(el) => {
+                if (el) {
+                  layerRefs.current[index] = el;
+                } else {
+                  delete layerRefs.current[index];
+                }
+              }}
+              className="absolute inset-0 h-full w-full overflow-hidden will-change-transform"
+              style={{
+                visibility: isPrimary ? 'visible' : 'hidden',
+                zIndex: isPrimary ? 2 : 0,
+                opacity: isPrimary ? 1 : 0,
+              }}
+            >
+              {broken ? (
+                <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#2B2522]">
+                    {work.title || work.orderKey}
+                  </span>
+                </div>
+              ) : (
+                <img
+                  src={work.src}
+                  alt={work.alt}
+                  draggable={false}
+                  decoding="sync"
+                  fetchPriority={isPrimary ? 'high' : 'auto'}
+                  onLoad={(e) => handleImageLoad(index, e)}
+                  onError={() =>
+                    setFailedImages((prev) => ({ ...prev, [work.id]: true }))
+                  }
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </div>
+          );
+        })}
+      </figure>
+    </div>
+  );
+}

@@ -1,0 +1,32 @@
+interface SplitSliceTextProps {
+  label: string;
+}
+
+/**
+ * Renders the staggered two-half kinetic flip text strictly inside its own
+ * overflow-hidden mask. Pair inside an interactive element with class
+ * `split-slice-trigger` (and optional `data-active="true"`).
+ */
+export function SplitSliceText({ label }: SplitSliceTextProps) {
+  return (
+    <>
+      <span className="sr-only">{label}</span>
+      <span className="split-slice-root" aria-hidden="true">
+        {/* Sizing ghost keeps exact inline dimensions with zero layout shift */}
+        <span className="invisible select-none">{label}</span>
+
+        {/* Upper horizontal slice (leads) */}
+        <span className="split-slice-band split-slice-top">
+          <span className="split-slice-face split-slice-front">{label}</span>
+          <span className="split-slice-face split-slice-back">{label}</span>
+        </span>
+
+        {/* Lower horizontal slice (follows with counter-twist stagger) */}
+        <span className="split-slice-band split-slice-bottom">
+          <span className="split-slice-face split-slice-front">{label}</span>
+          <span className="split-slice-face split-slice-back">{label}</span>
+        </span>
+      </span>
+    </>
+  );
+}

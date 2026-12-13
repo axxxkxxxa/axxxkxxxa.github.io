@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://axxxkxxxa.com/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://axxxkxxxa.com/og-cover.jpg</image:loc>
+      <image:title>SILVER &amp; SHELL — Award-Winning Food &amp; Still Life Photography by Karina Aleksandrova (AxxxKxxxA)</image:title>
+      <image:caption>Bright yellow egg yolks cradled inside tarnished vintage silver spoons scattered with speckled quail eggshells on rustic wood. Fine art food still life photography available as prints and digital licensing for luxury interiors and restaurants.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://axxxkxxxa.com/close-focus</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://axxxkxxxa.com/og-cover.jpg</image:loc>
+      <image:title>Close Focus — Still Life, Food &amp; Abstract Photography by Karina Aleksandrova (AxxxKxxxA)</image:title>
+      <image:caption>Curated still life, food photography, botanical macro, and abstract tonal studies by award-winning photographer Karina Aleksandrova (AxxxKxxxA).</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://axxxkxxxa.com/outdoor</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://axxxkxxxa.com/fantasy</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://axxxkxxxa.com/info</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+</urlset>

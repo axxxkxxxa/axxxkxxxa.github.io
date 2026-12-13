@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildPortfolioPath,
+  parsePortfolioRoute,
+  resolveRouteSeoMetadata,
+} from './seoRouting';
+
+test('parsePortfolioRoute maps clean URLs and trailing slashes to exact views', () => {
+  assert.deepEqual(parsePortfolioRoute('/'), {
+    activeView: 'gallery',
+    category: 'close-focus',
+  });
+  assert.deepEqual(parsePortfolioRoute('/close-focus/'), {
+    activeView: 'gallery',
+    category: 'close-focus',
+  });
+  assert.deepEqual(parsePortfolioRoute('/outdoor'), {
+    activeView: 'gallery',
+    category: 'outdoor',
+  });
+  assert.deepEqual(parsePortfolioRoute('/FANTASY/'), {
+    activeView: 'gallery',
+    category: 'fantasy',
+  });
+  assert.deepEqual(parsePortfolioRoute('/info'), {
+    activeView: 'info',
+    category: 'close-focus',
+  });
+  assert.deepEqual(parsePortfolioRoute('/unknown-path'), {
+    activeView: 'gallery',
+    category: 'close-focus',
+  });
+});
+
+test('buildPortfolioPath constructs clean section URLs', () => {
+  assert.equal(
+    buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }, true),
+    '/'
+  );
+  assert.equal(
+    buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }, false),
+    '/close-focus'
+  );
+  assert.equal(
+    buildPortfolioPath({ activeView: 'gallery', category: 'outdoor' }),
+    '/outdoor'
+  );
+  assert.equal(
+    buildPortfolioPath({ activeView: 'gallery', category: 'fantasy' }),
+    '/fantasy'
+  );
+  assert.equal(
+    buildPortfolioPath({ activeView: 'info', category: 'outdoor' }),
+    '/info'
+  );
+});
+
+test('resolveRouteSeoMetadata produces concise titles, descriptions, and canonical URLs', () => {
+  const home = resolveRouteSeoMetadata(
+    { activeView: 'gallery', category: 'close-focus' },
+    true
+  );
+  assert.equal(home.canonicalUrl, 'https://axxxkxxxa.com/');
+  assert.ok(home.title.includes('AxxxKxxxA'));
+  assert.ok(home.title.includes('Karina Aleksandrova'));
+  assert.ok(home.title.length >= 30 && home.title.length <= 60);
+  assert.ok(home.description.length >= 120 && home.description.length <= 165);
+
+  const info = resolveRouteSeoMetadata({
+    activeView: 'info',
+    category: 'close-focus',
+  });
+  assert.equal(info.canonicalUrl, 'https://axxxkxxxa.com/info');
+  assert.ok(info.description.toLowerCase().includes('prints'));
+
+  const outdoor = resolveRouteSeoMetadata({
+    activeView: 'gallery',
+    category: 'outdoor',
+  });
+  assert.equal(outdoor.canonicalUrl, 'https://axxxkxxxa.com/outdoor');
+});
