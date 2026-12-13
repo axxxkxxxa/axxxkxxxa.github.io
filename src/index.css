@@ -311,6 +311,21 @@ body {
   --slice-stagger: 68ms;
 }
 
+.split-slice-plain {
+  display: none;
+  line-height: 1.2;
+  color: var(--ink-primary);
+  transition: color 220ms ease;
+}
+
+.split-slice-category .split-slice-plain {
+  color: #968b82;
+}
+
+.split-slice-category[data-active="true"] .split-slice-plain {
+  color: var(--brand-rose-hover);
+}
+
 .split-slice-root {
   position: relative;
   display: inline-block;
@@ -422,19 +437,14 @@ body {
   }
 }
 
-/* On touch-only devices, keep category labels completely stationary (zero split-slice flipping on tap/swipe) */
-@media (hover: none) {
-  .split-slice-face {
-    transition: none !important;
+/* On touch devices, completely hide the 5-layer clip-path split-slice DOM and show pure single-layer text */
+@media (hover: none), (pointer: coarse) {
+  .split-slice-root {
+    display: none !important;
   }
 
-  .split-slice-trigger .split-slice-front {
-    transform: translate3d(0, 0%, 0) skewX(0deg) !important;
-  }
-
-  .split-slice-trigger .split-slice-top .split-slice-back,
-  .split-slice-trigger .split-slice-bottom .split-slice-back {
-    opacity: 0 !important;
+  .split-slice-plain {
+    display: inline-block;
   }
 }
 
@@ -442,6 +452,24 @@ body {
 .paper-grain {
   background-image: radial-gradient(rgba(43, 37, 34, 0.03) 0.5px, transparent 0.5px);
   background-size: 24px 24px;
+}
+
+/* Soft calligraphic word-by-word ink reveal for INFO (no scale() so Safari font weight never snaps) */
+@keyframes info-word-ink {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.info-word-ink {
+  display: inline-block;
+  opacity: 0;
+  animation: info-word-ink 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes stage-fade-in {
@@ -484,6 +512,11 @@ body {
   .split-slice-face {
     transition-duration: 140ms !important;
     transition-delay: 0ms !important;
+  }
+
+  .info-word-ink {
+    animation-duration: 140ms !important;
+    animation-delay: 0ms !important;
   }
 
   .animate-stage-fade-in,

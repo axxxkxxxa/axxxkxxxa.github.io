@@ -3,14 +3,21 @@ interface SplitSliceTextProps {
 }
 
 /**
- * Renders the staggered two-half kinetic flip text strictly inside its own
- * overflow-hidden mask. Pair inside an interactive element with class
- * `split-slice-trigger` (and optional `data-active="true"`).
+ * Renders pure single-layer text on touch devices (zero clip-path seams or jitter
+ * during mobile photo swipes) and the staggered two-half kinetic split-slice flip
+ * exclusively on hover-capable fine-pointer desktop devices.
  */
 export function SplitSliceText({ label }: SplitSliceTextProps) {
   return (
     <>
       <span className="sr-only">{label}</span>
+
+      {/* Touch-only pure single-layer text (shown via @media (hover: none), (pointer: coarse)) */}
+      <span className="split-slice-plain" aria-hidden="true">
+        {label}
+      </span>
+
+      {/* Desktop mouse-only split-slice kinetic flip */}
       <span className="split-slice-root" aria-hidden="true">
         {/* Sizing ghost keeps exact inline dimensions with zero layout shift */}
         <span className="invisible select-none">{label}</span>
