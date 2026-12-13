@@ -28,8 +28,18 @@ interface GalleryStageProps {
   onPrev: () => void;
 }
 
-const SLIDING_WINDOW_RADIUS = 2;
-const VIRTUALIZATION_THRESHOLD = 16;
+interface SlideLayerRefs {
+  clipEl: HTMLDivElement | null;
+  motionEl: HTMLDivElement | null;
+}
+
+/**
+ * PhotoSwipe-style 3-slide DOM window (prev, current, next):
+ * - Keeps at most 3 decoded bitmaps in iOS Safari RAM (~24MB vs 100MB+)
+ * - Never uses display:none + loading="lazy" (eliminates WebKit's unawakened lazy-img bug)
+ * - Keeps initial mobile network transfer lean (~3 frames instead of all 10)
+ */
+const SLIDING_WINDOW_RADIUS = 1;
 
 export function GalleryStage({
   works,
@@ -41,7 +51,7 @@ export function GalleryStage({
 }: GalleryStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLElement>(null);
-  const layerRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const layerRefs = useRef<Record<number, SlideLayerRefs>>({});
   const stageSizeRef = useRef<{ width: number; height: number }>({
     width: 960,
     height: 520,
@@ -54,25 +64,22 @@ export function GalleryStage({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const aspectRatiosRef = useRef<number[]>(works.map((w) => w.aspectRatio));
 
-  // Keep natural aspect ratios synced immediately on category swap
   useLayoutEffect(() => {
     aspectRatiosRef.current = works.map((w) => w.aspectRatio);
   }, [works]);
 
-  // Mount all works for compact series (<= 16) so every <img> is present for crawlers
-  // with lazy loading on distant frames; engage circular ±2 window on large archives.
-  const mountedIndices = useMemo(() => {
-    if (works.length <= VIRTUALIZATION_THRESHOLD) {
-      return works.map((_, idx) => idx);
-    }
-    return computeActiveWindowIndices(
-      windowCenterIndex,
-      works.length,
-      SLIDING_WINDOW_RADIUS
-    );
-  }, [windowCenterIndex, works]);
+  const mountedIndices = useMemo(
+    () =>
+      computeActiveWindowIndices(
+        windowCenterIndex,
+        works.length,
+        SLIDING_WINDOW_RADIUS
+      ),
+    [windowCenterIndex, works.length]
+  );
 
-  // Imperatively applies GPU compositor styles at 60-120fps without React re-renders
+  // Imperatively updates two separated DOM nodes per slide (outer clip-path, inner transform/opacity)
+  // to avoid WebKit Bug #231852 / #233469 where clip-path + translate3d on the same node turns blank on iOS.
   const applyVisualFrame = () => {
     const frameEl = frameRef.current;
     const stageEl = stageRef.current;
@@ -106,39 +113,27 @@ export function GalleryStage({
     const eased = visual.easedReveal;
     const dir = visual.curtainDirection;
 
-    const totalWorks = aspectRatiosRef.current.length;
-
     for (const key of Object.keys(layerRefs.current)) {
       const i = Number(key);
-      const layer = layerRefs.current[i];
-      if (!layer) continue;
+      const entry = layerRefs.current[i];
+      if (!entry?.clipEl || !entry?.motionEl) continue;
 
-      const cyclicDist =
-        totalWorks > 0
-          ? Math.min(
-              Math.abs(i - visual.dominantIndex),
-              totalWorks - Math.abs(i - visual.dominantIndex)
-            )
-          : 0;
+      const { clipEl, motionEl } = entry;
 
       if (visual.isSettled) {
-        layer.style.willChange = 'auto';
+        motionEl.style.willChange = 'auto';
+        clipEl.style.clipPath = 'inset(0% 0% 0% 0%)';
+        clipEl.style.setProperty('-webkit-clip-path', 'inset(0% 0% 0% 0%)');
+        motionEl.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
+
         if (i === visual.underIndex) {
-          layer.style.display = 'block';
-          layer.style.visibility = 'visible';
-          layer.style.zIndex = '2';
-          layer.style.opacity = '1';
-          layer.style.clipPath = 'inset(0% 0% 0% 0%)';
-          layer.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
+          clipEl.style.visibility = 'visible';
+          clipEl.style.zIndex = '2';
+          motionEl.style.opacity = '1';
         } else {
-          // Keep immediate ±1 neighbors ready for 0ms scrub; hide distant frames with
-          // display:none so loading="lazy" truly defers network fetch until scrolled near.
-          layer.style.display = cyclicDist <= 1 ? 'block' : 'none';
-          layer.style.visibility = 'hidden';
-          layer.style.zIndex = '0';
-          layer.style.opacity = '0';
-          layer.style.clipPath = 'inset(0% 0% 0% 0%)';
-          layer.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
+          clipEl.style.visibility = 'hidden';
+          clipEl.style.zIndex = '0';
+          motionEl.style.opacity = '0';
         }
         continue;
       }
@@ -148,13 +143,14 @@ export function GalleryStage({
         const scale = 1 - eased * 0.032;
         const opacity = 1 - eased * 0.42;
 
-        layer.style.display = 'block';
-        layer.style.willChange = 'transform, opacity';
-        layer.style.visibility = 'visible';
-        layer.style.zIndex = '1';
-        layer.style.opacity = opacity.toFixed(4);
-        layer.style.clipPath = 'inset(0% 0% 0% 0%)';
-        layer.style.transform = isHorizontal
+        clipEl.style.visibility = 'visible';
+        clipEl.style.zIndex = '1';
+        clipEl.style.clipPath = 'inset(0% 0% 0% 0%)';
+        clipEl.style.setProperty('-webkit-clip-path', 'inset(0% 0% 0% 0%)');
+
+        motionEl.style.willChange = 'transform, opacity';
+        motionEl.style.opacity = opacity.toFixed(4);
+        motionEl.style.transform = isHorizontal
           ? `translate3d(${drift.toFixed(2)}px, 0px, 0px) scale(${scale.toFixed(4)})`
           : `translate3d(0px, ${drift.toFixed(2)}px, 0px) scale(${scale.toFixed(4)})`;
       } else if (i === visual.overIndex) {
@@ -162,31 +158,32 @@ export function GalleryStage({
         const enterDrift = dir * (1 - eased) * 28;
         const enterScale = 1 + (1 - eased) * 0.068;
 
-        layer.style.display = 'block';
-        layer.style.willChange = 'transform, clip-path';
-        layer.style.visibility = 'visible';
-        layer.style.zIndex = '2';
-        layer.style.opacity = '1';
+        const insetStr = isHorizontal
+          ? dir > 0
+            ? `inset(0% 0% 0% ${hiddenPct}%)`
+            : `inset(0% ${hiddenPct}% 0% 0%)`
+          : dir > 0
+            ? `inset(${hiddenPct}% 0% 0% 0%)`
+            : `inset(0% 0% ${hiddenPct}% 0%)`;
 
-        if (isHorizontal) {
-          layer.style.clipPath =
-            dir > 0
-              ? `inset(0% 0% 0% ${hiddenPct}%)`
-              : `inset(0% ${hiddenPct}% 0% 0%)`;
-          layer.style.transform = `translate3d(${enterDrift.toFixed(2)}px, 0px, 0px) scale(${enterScale.toFixed(4)})`;
-        } else {
-          layer.style.clipPath =
-            dir > 0
-              ? `inset(${hiddenPct}% 0% 0% 0%)`
-              : `inset(0% 0% ${hiddenPct}% 0%)`;
-          layer.style.transform = `translate3d(0px, ${enterDrift.toFixed(2)}px, 0px) scale(${enterScale.toFixed(4)})`;
-        }
+        clipEl.style.visibility = 'visible';
+        clipEl.style.zIndex = '2';
+        clipEl.style.clipPath = insetStr;
+        clipEl.style.setProperty('-webkit-clip-path', insetStr);
+
+        motionEl.style.willChange = 'transform, opacity';
+        motionEl.style.opacity = '1';
+        motionEl.style.transform = isHorizontal
+          ? `translate3d(${enterDrift.toFixed(2)}px, 0px, 0px) scale(${enterScale.toFixed(4)})`
+          : `translate3d(0px, ${enterDrift.toFixed(2)}px, 0px) scale(${enterScale.toFixed(4)})`;
       } else {
-        layer.style.willChange = 'auto';
-        layer.style.display = cyclicDist <= 1 ? 'block' : 'none';
-        layer.style.visibility = 'hidden';
-        layer.style.zIndex = '0';
-        layer.style.opacity = '0';
+        clipEl.style.visibility = 'hidden';
+        clipEl.style.zIndex = '0';
+        clipEl.style.clipPath = 'inset(0% 0% 0% 0%)';
+        clipEl.style.setProperty('-webkit-clip-path', 'inset(0% 0% 0% 0%)');
+        motionEl.style.willChange = 'auto';
+        motionEl.style.opacity = '0';
+        motionEl.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
       }
     }
   };
@@ -206,14 +203,7 @@ export function GalleryStage({
     }
   };
 
-  // Repaint synchronously before browser paint whenever category or mounted window updates
-  useLayoutEffect(() => {
-    lastDominantRef.current = 0;
-    setWindowCenterIndex(0);
-    layerRefs.current = {};
-    applyVisualFrame();
-  }, [categoryKey, works]);
-
+  // Repaint synchronously whenever the 3-slide active window updates (never wipe layerRefs here!)
   useLayoutEffect(() => {
     applyVisualFrame();
   }, [mountedIndices]);
@@ -300,62 +290,99 @@ export function GalleryStage({
         data-testid="gallery-frame"
         onClick={handleFrameClick}
         className="relative m-0 cursor-pointer overflow-hidden bg-transparent shadow-[0_18px_48px_-34px_rgba(43,37,34,0.28)]"
+        style={{
+          WebkitTransform: 'translateZ(0)',
+          transform: 'translateZ(0)',
+          WebkitBackfaceVisibility: 'hidden',
+          backfaceVisibility: 'hidden',
+          isolation: 'isolate',
+        }}
       >
         {mountedIndices.map((index) => {
           const work = works[index];
           if (!work) return null;
           const broken = Boolean(failedImages[work.id]);
           const isPrimary = index === windowCenterIndex;
-          const total = works.length;
-          const cyclicDist = Math.min(
-            Math.abs(index - windowCenterIndex),
-            total - Math.abs(index - windowCenterIndex)
-          );
-          const isImmediateNeighbor = cyclicDist <= 1;
           const intrinsicWidth = 1800;
-          const intrinsicHeight = Math.round(intrinsicWidth / (work.aspectRatio || 1.333));
+          const intrinsicHeight = Math.round(
+            intrinsicWidth / (work.aspectRatio || 1.333)
+          );
 
           return (
+            /* Outer node: strictly handles clip-path curtain & stacking (NO transform) */
             <div
               key={work.id}
               ref={(el) => {
                 if (el) {
-                  layerRefs.current[index] = el;
-                } else {
-                  delete layerRefs.current[index];
+                  const prev = layerRefs.current[index] ?? {
+                    clipEl: null,
+                    motionEl: null,
+                  };
+                  layerRefs.current[index] = { ...prev, clipEl: el };
+                } else if (layerRefs.current[index]) {
+                  layerRefs.current[index].clipEl = null;
+                  if (!layerRefs.current[index].motionEl) {
+                    delete layerRefs.current[index];
+                  }
                 }
               }}
-              className="absolute inset-0 h-full w-full overflow-hidden"
+              className="absolute inset-0 h-full w-full"
               style={{
-                display: isPrimary || isImmediateNeighbor ? 'block' : 'none',
                 visibility: isPrimary ? 'visible' : 'hidden',
                 zIndex: isPrimary ? 2 : 0,
-                opacity: isPrimary ? 1 : 0,
+                clipPath: 'inset(0% 0% 0% 0%)',
+                WebkitClipPath: 'inset(0% 0% 0% 0%)',
               }}
             >
-              {broken ? (
-                <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
-                  <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#2B2522]">
-                    {work.title || work.orderKey}
-                  </span>
-                </div>
-              ) : (
-                <img
-                  src={work.src}
-                  alt={work.alt}
-                  width={intrinsicWidth}
-                  height={intrinsicHeight}
-                  draggable={false}
-                  loading={isPrimary || isImmediateNeighbor ? 'eager' : 'lazy'}
-                  decoding={isPrimary ? 'sync' : 'async'}
-                  fetchPriority={isPrimary ? 'high' : 'low'}
-                  onLoad={(e) => handleImageLoad(index, e)}
-                  onError={() =>
-                    setFailedImages((prev) => ({ ...prev, [work.id]: true }))
+              {/* Inner node: strictly handles GPU transform & opacity on its own flat layer */}
+              <div
+                ref={(el) => {
+                  if (el) {
+                    const prev = layerRefs.current[index] ?? {
+                      clipEl: null,
+                      motionEl: null,
+                    };
+                    layerRefs.current[index] = { ...prev, motionEl: el };
+                  } else if (layerRefs.current[index]) {
+                    layerRefs.current[index].motionEl = null;
+                    if (!layerRefs.current[index].clipEl) {
+                      delete layerRefs.current[index];
+                    }
                   }
-                  className="h-full w-full object-cover"
-                />
-              )}
+                }}
+                className="h-full w-full"
+                style={{
+                  opacity: isPrimary ? 1 : 0,
+                  transform: 'translate3d(0px, 0px, 0px) scale(1)',
+                  WebkitBackfaceVisibility: 'hidden',
+                  backfaceVisibility: 'hidden',
+                  transformStyle: 'flat',
+                }}
+              >
+                {broken ? (
+                  <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#2B2522]">
+                      {work.title || work.orderKey}
+                    </span>
+                  </div>
+                ) : (
+                  <img
+                    src={work.src}
+                    alt={work.alt}
+                    width={intrinsicWidth}
+                    height={intrinsicHeight}
+                    draggable={false}
+                    loading="eager"
+                    decoding="sync"
+                    fetchPriority={isPrimary ? 'high' : 'auto'}
+                    onLoad={(e) => handleImageLoad(index, e)}
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [work.id]: true }))
+                    }
+                    className="block h-full w-full object-cover"
+                  />
+                )}
+              </div>
             </div>
           );
         })}

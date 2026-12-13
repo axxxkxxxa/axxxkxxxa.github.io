@@ -249,23 +249,36 @@ body {
   animation: brand-rose-shimmer 7.6s ease-in-out infinite;
   -webkit-mask-image: url("/logo-axxxkxxxa.png");
   mask-image: url("/logo-axxxkxxxa.png");
+  -webkit-mask-mode: alpha;
+  mask-mode: alpha;
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-position: center;
   mask-position: center;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: background-position, transform;
 }
 
 .preloader-logo-mask {
   -webkit-mask-image: url("/logo-axxxkxxxa.png");
   mask-image: url("/logo-axxxkxxxa.png");
+  -webkit-mask-mode: alpha;
+  mask-mode: alpha;
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-position: center;
   mask-position: center;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 /*

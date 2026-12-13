@@ -124,24 +124,25 @@ export function TopBar({
           ref={brandTargetRef}
           data-testid="brand-logo-target"
           className="relative block w-[114px] sm:w-[140px] lg:w-[160px]"
+          style={{ opacity: brandHidden ? 0 : 1 }}
         >
-          {/* Preserves exact native PNG aspect ratio & ensures preload consumption */}
+          {/* Visible dusty-rose base wordmark guarantees logo renders on iOS Safari even if mask layer defers */}
           <img
             src={AUTHOR_PROFILE.logoSrc}
             alt={AUTHOR_PROFILE.brandName}
             width={2400}
             height={935}
+            loading="eager"
             decoding="sync"
             fetchPriority="high"
             draggable={false}
-            className="pointer-events-none block h-auto w-full opacity-0 select-none"
+            className="pointer-events-none block h-auto w-full select-none"
           />
-          {/* Masked dusty-rose periodic daylight shimmer */}
+          {/* Masked dusty-rose periodic daylight shimmer on dedicated GPU layer */}
           <span
             aria-hidden="true"
             data-testid="brand-shimmer"
             className="brand-shimmer-surface absolute inset-0 block h-full w-full"
-            style={{ opacity: brandHidden ? 0 : 1 }}
           />
         </span>
       </button>

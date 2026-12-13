@@ -727,17 +727,17 @@ export default function App() {
               />
             </div>
 
-            {/* Strictly fixed-height central exhibition stage with silky category cross-dissolve */}
+            {/* Strictly fixed-height central exhibition stage with WebKit-safe category cross-dissolve */}
             <div
-              className="relative h-[50dvh] min-h-[260px] max-h-[560px] w-full shrink-0 transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-[55dvh] lg:h-[58dvh]"
+              className="relative h-[50dvh] min-h-[260px] max-h-[560px] w-full shrink-0 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-[55dvh] lg:h-[58dvh]"
               style={{
                 opacity: isCategoryFading ? 0 : 1,
-                transform: isCategoryFading ? 'scale(0.985)' : 'scale(1)',
-                filter: isCategoryFading ? 'blur(2px)' : 'blur(0px)',
+                transform: isCategoryFading ? 'scale(0.988)' : 'scale(1)',
               }}
             >
               {activeWorks.length > 0 && (
                 <GalleryStage
+                  key={displayedCategory}
                   works={activeWorks}
                   categoryKey={displayedCategory}
                   engine={engineRef.current}
@@ -792,7 +792,7 @@ export default function App() {
               key={url}
               src={url}
               alt=""
-              decoding="async"
+              decoding="sync"
               fetchPriority="low"
               width={1}
               height={1}
