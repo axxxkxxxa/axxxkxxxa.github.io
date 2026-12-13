@@ -106,20 +106,34 @@ export function GalleryStage({
     const eased = visual.easedReveal;
     const dir = visual.curtainDirection;
 
+    const totalWorks = aspectRatiosRef.current.length;
+
     for (const key of Object.keys(layerRefs.current)) {
       const i = Number(key);
       const layer = layerRefs.current[i];
       if (!layer) continue;
 
+      const cyclicDist =
+        totalWorks > 0
+          ? Math.min(
+              Math.abs(i - visual.dominantIndex),
+              totalWorks - Math.abs(i - visual.dominantIndex)
+            )
+          : 0;
+
       if (visual.isSettled) {
         layer.style.willChange = 'auto';
         if (i === visual.underIndex) {
+          layer.style.display = 'block';
           layer.style.visibility = 'visible';
           layer.style.zIndex = '2';
           layer.style.opacity = '1';
           layer.style.clipPath = 'inset(0% 0% 0% 0%)';
           layer.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
         } else {
+          // Keep immediate ±1 neighbors ready for 0ms scrub; hide distant frames with
+          // display:none so loading="lazy" truly defers network fetch until scrolled near.
+          layer.style.display = cyclicDist <= 1 ? 'block' : 'none';
           layer.style.visibility = 'hidden';
           layer.style.zIndex = '0';
           layer.style.opacity = '0';
@@ -134,6 +148,7 @@ export function GalleryStage({
         const scale = 1 - eased * 0.032;
         const opacity = 1 - eased * 0.42;
 
+        layer.style.display = 'block';
         layer.style.willChange = 'transform, opacity';
         layer.style.visibility = 'visible';
         layer.style.zIndex = '1';
@@ -147,6 +162,7 @@ export function GalleryStage({
         const enterDrift = dir * (1 - eased) * 28;
         const enterScale = 1 + (1 - eased) * 0.068;
 
+        layer.style.display = 'block';
         layer.style.willChange = 'transform, clip-path';
         layer.style.visibility = 'visible';
         layer.style.zIndex = '2';
@@ -167,6 +183,7 @@ export function GalleryStage({
         }
       } else {
         layer.style.willChange = 'auto';
+        layer.style.display = cyclicDist <= 1 ? 'block' : 'none';
         layer.style.visibility = 'hidden';
         layer.style.zIndex = '0';
         layer.style.opacity = '0';
@@ -310,6 +327,7 @@ export function GalleryStage({
               }}
               className="absolute inset-0 h-full w-full overflow-hidden"
               style={{
+                display: isPrimary || isImmediateNeighbor ? 'block' : 'none',
                 visibility: isPrimary ? 'visible' : 'hidden',
                 zIndex: isPrimary ? 2 : 0,
                 opacity: isPrimary ? 1 : 0,

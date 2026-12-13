@@ -12,6 +12,7 @@ export interface RouteSeoMetadata {
   canonicalUrl: string;
   title: string;
   description: string;
+  heading: string;
 }
 
 export const SITE_CANONICAL_ORIGIN = 'https://axxxkxxxa.com';
@@ -22,30 +23,32 @@ const ROUTE_SEO_TABLE: Record<string, Omit<RouteSeoMetadata, 'canonicalUrl'>> = 
     title: 'AxxxKxxxA — Karina Aleksandrova, Fine Art Photographer',
     description:
       'Still life, food, abstract & fine art photographer Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS. Commissions, prints & licensing.',
-  },
-  '/close-focus': {
-    path: '/close-focus',
-    title: 'Close Focus — Still Life & Food Photography | AxxxKxxxA',
-    description:
-      'Close Focus still life, food, botanical, and abstract photography by Karina Aleksandrova (AxxxKxxxA). Remote commissions, archival fine art prints & licensing.',
+    heading:
+      'Karina Aleksandrova (AxxxKxxxA) — Close Focus Still Life, Food & Fine Art Photographer',
   },
   '/outdoor': {
     path: '/outdoor',
     title: 'Outdoor — Fine Art & Monochrome Photography | AxxxKxxxA',
     description:
       'Outdoor fine art, architectural geometry, and black-and-white editorial photography by Karina Aleksandrova (AxxxKxxxA). Archival prints & licensing worldwide.',
+    heading:
+      'Outdoor — Monochrome, Architectural & Fine Art Photography by Karina Aleksandrova (AxxxKxxxA)',
   },
   '/fantasy': {
     path: '/fantasy',
     title: 'Fantasy — Conceptual & Surreal Visual Art | AxxxKxxxA',
     description:
       'Conceptual, surreal, and experimental visual art by Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS.',
+    heading:
+      'Fantasy — Conceptual & Surreal Visual Art by Karina Aleksandrova (AxxxKxxxA)',
   },
   '/info': {
     path: '/info',
     title: 'Info, Recognition & Prints — Karina Aleksandrova (AxxxKxxxA)',
     description:
       'About still life & fine art photographer Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS. Worldwide commissions, prints & licensing.',
+    heading:
+      'About Karina Aleksandrova (AxxxKxxxA) — Biography, Recognition, Commissions & Prints',
   },
 };
 
@@ -56,7 +59,7 @@ function normalizePathname(pathname: string): string {
 
 /**
  * Parses a browser URL pathname into the matching portfolio view & category.
- * Unknown paths fall back gracefully to the primary Close Focus gallery.
+ * Unknown paths and legacy `/close-focus` resolve cleanly to the root Close Focus gallery.
  */
 export function parsePortfolioRoute(pathname: string): PortfolioRouteState {
   const normalized = normalizePathname(pathname);
@@ -74,29 +77,24 @@ export function parsePortfolioRoute(pathname: string): PortfolioRouteState {
 }
 
 /**
- * Builds the clean canonical path for a given portfolio state.
- * Root `/` is preserved for the initial landing state unless the user
- * explicitly navigates to a specific category section.
+ * Builds the single canonical path for a given portfolio state.
+ * Root `/` is the sole canonical URL for Close Focus (4 clean site URLs total: /, /outdoor, /fantasy, /info).
  */
-export function buildPortfolioPath(
-  state: PortfolioRouteState,
-  preferRootForDefault = false
-): string {
+export function buildPortfolioPath(state: PortfolioRouteState): string {
   if (state.activeView === 'info') return '/info';
-  if (state.category === 'close-focus' && preferRootForDefault) return '/';
+  if (state.category === 'close-focus') return '/';
   return `/${state.category}`;
 }
 
 /**
- * Resolves tailored SEO metadata (title, description, canonical URL)
+ * Resolves tailored SEO metadata (title, description, heading, canonical URL)
  * for any portfolio route state.
  */
 export function resolveRouteSeoMetadata(
   state: PortfolioRouteState,
-  preferRootForDefault = false,
   origin: string = SITE_CANONICAL_ORIGIN
 ): RouteSeoMetadata {
-  const path = buildPortfolioPath(state, preferRootForDefault);
+  const path = buildPortfolioPath(state);
   const entry = ROUTE_SEO_TABLE[path] ?? ROUTE_SEO_TABLE['/'];
   const cleanOrigin = origin.replace(/\/+$/, '');
   const canonicalUrl =

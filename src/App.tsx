@@ -21,10 +21,7 @@ import {
   getDecodedImageCount,
   preloadAllPortfolioAssets,
 } from './utils/assetPreloader';
-import {
-  computeActiveWindowIndices,
-  selectInitialPreloadUrls,
-} from './utils/galleryImageWindow';
+import { computeActiveWindowIndices } from './utils/galleryImageWindow';
 import {
   applyRouteSeoMetadata,
   buildPortfolioPath,
@@ -62,14 +59,9 @@ export default function App() {
   const [displayedCategory, setDisplayedCategory] = useState<PortfolioCategoryId>(
     initialRoute.category
   );
-  const [preferRootPath, setPreferRootPath] = useState<boolean>(
-    () =>
-      typeof window === 'undefined' ||
-      window.location.pathname === '/' ||
-      window.location.pathname === ''
-  );
   const [isCategoryFading, setIsCategoryFading] = useState<boolean>(false);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [warmCategoryCovers, setWarmCategoryCovers] = useState<boolean>(false);
   const skipIntroOnBoot = useMemo(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -121,24 +113,23 @@ export default function App() {
     []
   );
 
-  // Scalable preload: decodes logo + fonts + all 3 category covers + initial sliding window
+  // Lean initial preload: decodes logo + all 6 font weights + active hero frame (+ next frame)
+  // so mobile 4G never downloads all 10-20 photos simultaneously during first paint.
   useEffect(() => {
     let cancelled = false;
-    const urlsByCategory = {
-      'close-focus': getWorksByCategory('close-focus').map((w) => w.src),
-      outdoor: getWorksByCategory('outdoor').map((w) => w.src),
-      fantasy: getWorksByCategory('fantasy').map((w) => w.src),
-    };
-    const { preloadUrls, pinnedCoverUrls } = selectInitialPreloadUrls(
-      urlsByCategory,
-      initialRoute.category,
-      2
-    );
+    const initialWorks = getWorksByCategory(initialRoute.category);
+    const bootPhotoUrls =
+      initialRoute.activeView === 'info'
+        ? []
+        : [initialWorks[0]?.src, initialWorks[1]?.src].filter(
+            (src): src is string => Boolean(src)
+          );
+    const pinnedBootUrls = initialWorks[0]?.src ? [initialWorks[0].src] : [];
 
     preloadAllPortfolioAssets({
       logoSrc: AUTHOR_PROFILE.logoSrc,
-      photoUrls: preloadUrls,
-      pinnedUrls: pinnedCoverUrls,
+      photoUrls: bootPhotoUrls,
+      pinnedUrls: pinnedBootUrls,
       onProgress: (ratio) => {
         if (!cancelled) setPreloadProgress(ratio);
       },
@@ -151,7 +142,19 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [initialRoute.category]);
+  }, [initialRoute.activeView, initialRoute.category]);
+
+  // Gently warm the 2 off-category lead covers after first paint so category switches stay 0ms in Safari
+  useEffect(() => {
+    if (preloadPhase !== 'ready') return;
+    const timer = window.setTimeout(() => {
+      setWarmCategoryCovers(true);
+      for (const url of categoryCoverUrls) {
+        void ensureImageDecoded(url, false, true);
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [preloadPhase, categoryCoverUrls]);
 
   const getTargetLogoRect = useCallback(() => {
     return brandTargetRef.current?.getBoundingClientRect() ?? null;
@@ -176,9 +179,9 @@ export default function App() {
   );
 
   const syncBrowserUrl = useCallback(
-    (nextState: { activeView: ActiveView; category: PortfolioCategoryId }, preferRoot = false) => {
+    (nextState: { activeView: ActiveView; category: PortfolioCategoryId }) => {
       if (typeof window === 'undefined') return;
-      const targetPath = buildPortfolioPath(nextState, preferRoot);
+      const targetPath = buildPortfolioPath(nextState);
       if (window.location.pathname !== targetPath) {
         try {
           window.history.pushState(nextState, '', targetPath);
@@ -190,28 +193,43 @@ export default function App() {
     []
   );
 
+  // Normalize legacy `/close-focus` path onto canonical `/` without adding a duplicate history entry
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const cleaned = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+    if (cleaned === '/close-focus') {
+      try {
+        window.history.replaceState(
+          { activeView: 'gallery', category: 'close-focus' },
+          '',
+          '/'
+        );
+      } catch {
+        // Ignore restricted history API contexts
+      }
+    }
+  }, []);
+
   // Initialize Google Analytics 4 once (safe no-op until GA_MEASUREMENT_ID is set)
   useEffect(() => {
     initAnalytics(GA_MEASUREMENT_ID);
   }, []);
 
+  const routeSeoMeta = useMemo(
+    () => resolveRouteSeoMetadata({ activeView, category: selectedCategory }),
+    [activeView, selectedCategory]
+  );
+
   // Keep <title>, description, OpenGraph, canonical URL, and GA4 SPA pageview synced
   useEffect(() => {
-    const meta = resolveRouteSeoMetadata(
-      { activeView, category: selectedCategory },
-      preferRootPath
-    );
-    applyRouteSeoMetadata(meta);
-    trackPageView(meta.path, meta.title);
-  }, [activeView, selectedCategory, preferRootPath]);
+    applyRouteSeoMetadata(routeSeoMeta);
+    trackPageView(routeSeoMeta.path, routeSeoMeta.title);
+  }, [routeSeoMeta]);
 
-  // Support browser Back / Forward navigation across /, /close-focus, /outdoor, /fantasy, /info
+  // Support browser Back / Forward navigation across /, /outdoor, /fantasy, /info
   useEffect(() => {
     const onPopState = () => {
       const parsed = parsePortfolioRoute(window.location.pathname);
-      const isRoot =
-        window.location.pathname === '/' || window.location.pathname === '';
-      setPreferRootPath(isRoot);
       setActiveView(parsed.activeView);
       if (parsed.category !== selectedCategory) {
         engineRef.current.resetTo(0);
@@ -231,10 +249,9 @@ export default function App() {
     (nextCategory: PortfolioCategoryId) => {
       if (nextCategory === selectedCategory && activeView === 'gallery') return;
 
-      setPreferRootPath(false);
       setSelectedCategory(nextCategory);
       setActiveView('gallery');
-      syncBrowserUrl({ activeView: 'gallery', category: nextCategory }, false);
+      syncBrowserUrl({ activeView: 'gallery', category: nextCategory });
       trackPortfolioEvent('select_category', { category: nextCategory });
 
       if (categoryTimerRef.current !== null) {
@@ -288,12 +305,12 @@ export default function App() {
     [selectedCategory, activeView, syncBrowserUrl]
   );
 
-  // Silently keep ±2 neighbors decoded as the viewer scrolls (scales cleanly to 200+ photos)
+  // Silently keep immediate ±1 neighbors decoded as the viewer scrolls (lean on 4G, 0ms smooth)
   useEffect(() => {
     if (preloadPhase !== 'ready' || activeView !== 'gallery' || activeWorks.length <= 1) {
       return;
     }
-    const indices = computeActiveWindowIndices(currentIndex, activeWorks.length, 2);
+    const indices = computeActiveWindowIndices(currentIndex, activeWorks.length, 1);
     for (const idx of indices) {
       const work = activeWorks[idx];
       if (work?.src) {
@@ -324,23 +341,18 @@ export default function App() {
     setActiveView((prev) => {
       if (prev === 'gallery') {
         engineRef.current.snapImmediately();
-        setPreferRootPath(false);
-        syncBrowserUrl({ activeView: 'info', category: selectedCategory }, false);
+        syncBrowserUrl({ activeView: 'info', category: selectedCategory });
         trackPortfolioEvent('open_info');
         return 'info';
       }
-      syncBrowserUrl(
-        { activeView: 'gallery', category: selectedCategory },
-        selectedCategory === 'close-focus' && preferRootPath
-      );
+      syncBrowserUrl({ activeView: 'gallery', category: selectedCategory });
       return 'gallery';
     });
-  }, [selectedCategory, preferRootPath, syncBrowserUrl]);
+  }, [selectedCategory, syncBrowserUrl]);
 
   const handleBrandClick = useCallback(() => {
     setActiveView('gallery');
-    setPreferRootPath(true);
-    syncBrowserUrl({ activeView: 'gallery', category: selectedCategory }, selectedCategory === 'close-focus');
+    syncBrowserUrl({ activeView: 'gallery', category: selectedCategory });
   }, [selectedCategory, syncBrowserUrl]);
 
   const handleProjectsClick = useCallback(() => {
@@ -381,10 +393,7 @@ export default function App() {
       if (event.key === 'Escape' && activeView === 'info') {
         event.preventDefault();
         setActiveView('gallery');
-        syncBrowserUrl(
-          { activeView: 'gallery', category: selectedCategory },
-          selectedCategory === 'close-focus' && preferRootPath
-        );
+        syncBrowserUrl({ activeView: 'gallery', category: selectedCategory });
         return;
       }
 
@@ -415,7 +424,6 @@ export default function App() {
     isCategoryFading,
     activeWorks.length,
     selectedCategory,
-    preferRootPath,
     syncBrowserUrl,
   ]);
 
@@ -708,9 +716,7 @@ export default function App() {
           transitionDelay: preloadPhase === 'flying' ? '140ms' : '0ms',
         }}
       >
-        <h1 className="sr-only">
-          Karina Aleksandrova (AxxxKxxxA) — Award-Winning Still Life, Food, Abstract &amp; Fine Art Photographer
-        </h1>
+        <h1 className="sr-only">{routeSeoMeta.heading}</h1>
         {activeView === 'gallery' ? (
           <div className="animate-stage-fade-in flex w-full max-w-[1200px] flex-col items-center">
             {/* Strictly fixed-height category bar above the photograph */}
@@ -775,22 +781,25 @@ export default function App() {
       </main>
       </div>
 
-      {/* Keeps the 3 category lead covers warm in Safari's compositor without holding all 200 photos */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 h-px w-px overflow-hidden opacity-0"
-      >
-        {categoryCoverUrls.map((url) => (
-          <img
-            key={url}
-            src={url}
-            alt=""
-            decoding="sync"
-            width={1}
-            height={1}
-          />
-        ))}
-      </div>
+      {/* Keeps the 3 category lead covers warm in Safari's compositor after initial paint */}
+      {warmCategoryCovers && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 h-px w-px overflow-hidden opacity-0"
+        >
+          {categoryCoverUrls.map((url) => (
+            <img
+              key={url}
+              src={url}
+              alt=""
+              decoding="async"
+              fetchPriority="low"
+              width={1}
+              height={1}
+            />
+          ))}
+        </div>
+      )}
 
       {preloadPhase !== 'ready' && (
         <PreloaderOverlay

@@ -19,7 +19,7 @@ interface DiscoveredBuildPhoto {
 }
 
 interface StaticRouteEntry {
-  slug: 'close-focus' | 'outdoor' | 'fantasy' | 'info';
+  slug: 'outdoor' | 'fantasy' | 'info';
   canonicalUrl: string;
   title: string;
   description: string;
@@ -33,18 +33,6 @@ const SITE_ORIGIN = 'https://axxxkxxxa.com';
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 const STATIC_SEO_ROUTES: StaticRouteEntry[] = [
-  {
-    slug: 'close-focus',
-    canonicalUrl: `${SITE_ORIGIN}/close-focus`,
-    title: 'Close Focus — Still Life & Food Photography | AxxxKxxxA',
-    description:
-      'Close Focus still life, food, botanical, and abstract photography by Karina Aleksandrova (AxxxKxxxA). Remote commissions, archival fine art prints & licensing.',
-    pageType: 'CollectionPage',
-    breadcrumbName: 'Close Focus',
-    noscriptH1: 'Close Focus — Still Life & Food Photography by Karina Aleksandrova',
-    noscriptSummary:
-      'Curated still life, food, botanical, and abstract compositions by Karina Aleksandrova (AxxxKxxxA).',
-  },
   {
     slug: 'outdoor',
     canonicalUrl: `${SITE_ORIGIN}/outdoor`,
@@ -310,8 +298,7 @@ function buildSeriesNoscript(
         <header>
           <h1>${escapeHtml(h1)}</h1>
           <nav aria-label="Portfolio sections">
-            <a href="/">Portfolio</a> ·
-            <a href="/close-focus">Close Focus</a> ·
+            <a href="/">Close Focus</a> ·
             <a href="/outdoor">Outdoor</a> ·
             <a href="/fantasy">Fantasy</a> ·
             <a href="/info">Info</a>
@@ -336,8 +323,7 @@ function buildInfoNoscript(route: StaticRouteEntry): string {
         <header>
           <h1>${escapeHtml(route.noscriptH1)}</h1>
           <nav aria-label="Portfolio sections">
-            <a href="/">Portfolio</a> ·
-            <a href="/close-focus">Close Focus</a> ·
+            <a href="/">Close Focus</a> ·
             <a href="/outdoor">Outdoor</a> ·
             <a href="/fantasy">Fantasy</a> ·
             <a href="/info">Info</a>
@@ -390,11 +376,6 @@ function buildSitemapXml(
 ${closeFocusImages}
   </url>
   <url>
-    <loc>${SITE_ORIGIN}/close-focus</loc>
-    <lastmod>${BUILD_DATE}</lastmod>
-${closeFocusImages}
-  </url>
-  <url>
     <loc>${SITE_ORIGIN}/outdoor</loc>
     <lastmod>${BUILD_DATE}</lastmod>
 ${outdoorImages}
@@ -433,30 +414,26 @@ export default defineConfig(() => {
           }
 
           const photosByCategory = discoverBuildPhotos(__dirname);
-          const allPhotos = [
-            ...photosByCategory['close-focus'],
-            ...photosByCategory.outdoor,
-            ...photosByCategory.fantasy,
-          ];
 
           const indexHtmlPath = path.resolve(distDir, 'index.html');
           if (!fs.existsSync(indexHtmlPath)) return;
 
           const rawIndexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
-          // 1. Enrich root dist/index.html with all 20 WebP ImageObjects, LCP hero preload, and rich noscript
-          const homeLeadPhoto = photosByCategory['close-focus'][0];
+          // 1. Enrich root dist/index.html (Close Focus lead series) with 10 matching ImageObjects, LCP preload & noscript
+          const closeFocusPhotos = photosByCategory['close-focus'];
+          const homeLeadPhoto = closeFocusPhotos[0];
           let homeHtml = rawIndexHtml
             .replace(
               /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
-              buildHomepageJsonLd(allPhotos)
+              buildHomepageJsonLd(closeFocusPhotos)
             )
             .replace(
               /<noscript>[\s\S]*?<\/noscript>/,
               buildSeriesNoscript(
-                'Karina Aleksandrova (AxxxKxxxA) — Still Life, Food & Fine Art Photographer',
+                'Karina Aleksandrova (AxxxKxxxA) — Close Focus Still Life, Food & Fine Art Photographer',
                 'Curated still life, food, botanical, and abstract photography by Karina Aleksandrova (AxxxKxxxA).',
-                photosByCategory['close-focus']
+                closeFocusPhotos
               )
             );
           if (homeLeadPhoto) {
@@ -466,6 +443,28 @@ export default defineConfig(() => {
             );
           }
           fs.writeFileSync(indexHtmlPath, homeHtml, 'utf8');
+
+          // 1b. Legacy /close-focus redirect stub (noindex, canonical -> /, instant redirect)
+          const legacyCloseFocusHtml = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="${SITE_ORIGIN}/" />
+    <meta http-equiv="refresh" content="0;url=/" />
+    <title>Redirecting to AxxxKxxxA Portfolio</title>
+    <script>window.location.replace('/');</script>
+  </head>
+  <body>
+    <p>Redirecting to <a href="/">AxxxKxxxA — Karina Aleksandrova Portfolio</a>…</p>
+  </body>
+</html>
+`;
+          fs.writeFileSync(
+            path.resolve(distDir, 'close-focus.html'),
+            legacyCloseFocusHtml,
+            'utf8'
+          );
 
           // 2. Emit FLAT static files dist/<slug>.html (eliminates GitHub Pages trailing-slash 301 <-> canonical loop)
           for (const route of STATIC_SEO_ROUTES) {

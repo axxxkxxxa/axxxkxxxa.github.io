@@ -240,9 +240,20 @@ export function preloadAllPortfolioAssets({
   }
 
   if (hasFonts) {
+    const fontLoaders: Promise<unknown>[] = [document.fonts.ready];
+    if (typeof document.fonts.load === 'function') {
+      fontLoaders.push(
+        document.fonts.load('400 18px "Cormorant Garamond"'),
+        document.fonts.load('italic 400 16px "Cormorant Garamond"'),
+        document.fonts.load('400 12px "Plus Jakarta Sans"'),
+        document.fonts.load('500 12px "Plus Jakarta Sans"'),
+        document.fonts.load('600 12px "Plus Jakarta Sans"'),
+        document.fonts.load('700 14px "Doto"')
+      );
+    }
     tasks.push(
       Promise.race([
-        document.fonts.ready.then(() => undefined),
+        Promise.allSettled(fontLoaders).then(() => undefined),
         new Promise<void>((resolve) => window.setTimeout(resolve, 2400)),
       ])
         .catch(() => undefined)

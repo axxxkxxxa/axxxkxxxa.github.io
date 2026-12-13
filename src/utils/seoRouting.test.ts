@@ -33,14 +33,10 @@ test('parsePortfolioRoute maps clean URLs and trailing slashes to exact views', 
   });
 });
 
-test('buildPortfolioPath constructs clean section URLs', () => {
+test('buildPortfolioPath constructs 4 clean canonical URLs without /close-focus duplicate', () => {
   assert.equal(
-    buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }, true),
+    buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }),
     '/'
-  );
-  assert.equal(
-    buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }, false),
-    '/close-focus'
   );
   assert.equal(
     buildPortfolioPath({ activeView: 'gallery', category: 'outdoor' }),
@@ -56,11 +52,11 @@ test('buildPortfolioPath constructs clean section URLs', () => {
   );
 });
 
-test('resolveRouteSeoMetadata produces concise titles, descriptions, and canonical URLs', () => {
-  const home = resolveRouteSeoMetadata(
-    { activeView: 'gallery', category: 'close-focus' },
-    true
-  );
+test('resolveRouteSeoMetadata produces concise titles, descriptions, distinct h1s, and canonical URLs', () => {
+  const home = resolveRouteSeoMetadata({
+    activeView: 'gallery',
+    category: 'close-focus',
+  });
   assert.equal(home.canonicalUrl, 'https://axxxkxxxa.com/');
   assert.ok(home.title.includes('AxxxKxxxA'));
   assert.ok(home.title.includes('Karina Aleksandrova'));
@@ -89,4 +85,12 @@ test('resolveRouteSeoMetadata produces concise titles, descriptions, and canonic
   });
   assert.equal(fantasy.canonicalUrl, 'https://axxxkxxxa.com/fantasy');
   assert.equal(fantasy.description.includes('35AWARDS'), false);
+
+  const uniqueHeadings = new Set([
+    home.heading,
+    outdoor.heading,
+    fantasy.heading,
+    info.heading,
+  ]);
+  assert.equal(uniqueHeadings.size, 4);
 });
