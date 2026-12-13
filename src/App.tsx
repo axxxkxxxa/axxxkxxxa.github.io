@@ -1,14 +1,7 @@
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CategoryBar } from './components/CategoryBar';
 import { GalleryStage } from './components/GalleryStage';
+import { InfoView } from './components/InfoView';
 import { TopBar, type ActiveView } from './components/TopBar';
 import {
   getWorksByCategory,
@@ -36,10 +29,6 @@ import {
   trackPageView,
   trackPortfolioEvent,
 } from './utils/analytics';
-
-const InfoView = lazy(() =>
-  import('./components/InfoView').then((mod) => ({ default: mod.InfoView }))
-);
 
 interface TouchTracker {
   startX: number;
@@ -168,6 +157,14 @@ export default function App() {
   // Deferred GA4 initialization (load + 2.5s or first user interaction)
   useEffect(() => {
     initAnalytics(GA_MEASUREMENT_ID);
+  }, []);
+
+  // Silently warm upright Cormorant Garamond (used in /info) from local /fonts/*.woff2
+  // so opening Info never flashes fallback system serif fonts
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.fonts?.load) return;
+    void document.fonts.load('400 18px "Cormorant Garamond"');
+    void document.fonts.load('italic 400 16px "Cormorant Garamond"');
   }, []);
 
   const routeSeoMeta = useMemo(
@@ -433,10 +430,6 @@ export default function App() {
 
         {/* Centered exhibition axis with strictly locked heights (CLS = 0) */}
         <main
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
           className={`relative z-10 flex w-full flex-1 flex-col items-center px-5 pb-4 sm:px-9 sm:pb-6 lg:px-14 ${
             activeView === 'gallery'
               ? 'justify-center overflow-hidden touch-none'
@@ -455,7 +448,13 @@ export default function App() {
               </div>
 
               {/* Strictly fixed-height central exhibition stage (zero geometry shifts) */}
-              <div className="relative h-[50dvh] min-h-[260px] max-h-[560px] w-full shrink-0 sm:h-[55dvh] lg:h-[58dvh]">
+              <div
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchEnd}
+                className="relative h-[50dvh] min-h-[260px] max-h-[560px] w-full shrink-0 sm:h-[55dvh] lg:h-[58dvh]"
+              >
                 {activeWorks.length > 0 && (
                   <GalleryStage
                     key={selectedCategory}
@@ -497,9 +496,7 @@ export default function App() {
             </div>
           ) : (
             <div className="relative flex min-h-full w-full max-w-[920px] flex-col items-center">
-              <Suspense fallback={null}>
-                <InfoView key="info-mode" />
-              </Suspense>
+              <InfoView key="info-mode" />
             </div>
           )}
         </main>

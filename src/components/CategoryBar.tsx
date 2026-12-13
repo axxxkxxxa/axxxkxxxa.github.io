@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   PORTFOLIO_CATEGORIES,
   type PortfolioCategoryId,
@@ -14,7 +15,7 @@ interface CategoryBarProps {
  * sits with identical left and right margins above the photograph on both mobile
  * and desktop, using the exact same split-slice kinetic flip as INFO and PROJECTS.
  */
-export function CategoryBar({
+export const CategoryBar = memo(function CategoryBar({
   activeCategory,
   onSelectCategory,
 }: CategoryBarProps) {
@@ -42,4 +43,4 @@ export function CategoryBar({
       })}
     </nav>
   );
-}
+});

@@ -5,7 +5,7 @@
   src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
   font-weight: 400 600;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -13,7 +13,7 @@
   src: url("/fonts/cormorant-garamond-400.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -21,7 +21,7 @@
   src: url("/fonts/cormorant-garamond-400-italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -29,7 +29,7 @@
   src: url("/fonts/doto-700.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 :root {
@@ -341,7 +341,6 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  will-change: transform;
   transition: transform var(--slice-duration) var(--slice-ease);
 }
 
@@ -390,21 +389,53 @@ body {
   color: var(--brand-rose-hover);
 }
 
-.split-slice-trigger:hover .split-slice-top .split-slice-front,
 .split-slice-trigger:focus-visible .split-slice-top .split-slice-front {
   transform: translate3d(-4px, -118%, 0) skewX(-10deg);
 }
 
-.split-slice-trigger:hover .split-slice-bottom .split-slice-front,
 .split-slice-trigger:focus-visible .split-slice-bottom .split-slice-front {
   transform: translate3d(4px, -118%, 0) skewX(10deg);
 }
 
-.split-slice-trigger:hover .split-slice-top .split-slice-back,
 .split-slice-trigger:focus-visible .split-slice-top .split-slice-back,
-.split-slice-trigger:hover .split-slice-bottom .split-slice-back,
 .split-slice-trigger:focus-visible .split-slice-bottom .split-slice-back {
   transform: translate3d(0, 0%, 0) skewX(0deg);
+}
+
+/* Restrict split-slice hover flip strictly to true pointer devices (prevents sticky :hover twitching on mobile touch swipes) */
+@media (hover: hover) and (pointer: fine) {
+  .split-slice-face {
+    will-change: transform;
+  }
+
+  .split-slice-trigger:hover .split-slice-top .split-slice-front {
+    transform: translate3d(-4px, -118%, 0) skewX(-10deg);
+  }
+
+  .split-slice-trigger:hover .split-slice-bottom .split-slice-front {
+    transform: translate3d(4px, -118%, 0) skewX(10deg);
+  }
+
+  .split-slice-trigger:hover .split-slice-top .split-slice-back,
+  .split-slice-trigger:hover .split-slice-bottom .split-slice-back {
+    transform: translate3d(0, 0%, 0) skewX(0deg);
+  }
+}
+
+/* On touch-only devices, keep category labels completely stationary (zero split-slice flipping on tap/swipe) */
+@media (hover: none) {
+  .split-slice-face {
+    transition: none !important;
+  }
+
+  .split-slice-trigger .split-slice-front {
+    transform: translate3d(0, 0%, 0) skewX(0deg) !important;
+  }
+
+  .split-slice-trigger .split-slice-top .split-slice-back,
+  .split-slice-trigger .split-slice-bottom .split-slice-back {
+    opacity: 0 !important;
+  }
 }
 
 /* Subtle organic paper grain overlay for museum warmth */
