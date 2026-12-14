@@ -33,14 +33,14 @@ test('parsePortfolioRoute maps clean URLs and trailing slashes to exact views', 
   });
 });
 
-test('buildPortfolioPath constructs 4 clean canonical URLs without /close-focus duplicate', () => {
+test('buildPortfolioPath constructs 5 clean canonical URLs including /close-focus', () => {
   assert.equal(
     buildPortfolioPath({ activeView: 'cover', category: 'close-focus' }),
     '/'
   );
   assert.equal(
     buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }),
-    '/'
+    '/close-focus'
   );
   assert.equal(
     buildPortfolioPath({ activeView: 'gallery', category: 'outdoor' }),
@@ -58,7 +58,7 @@ test('buildPortfolioPath constructs 4 clean canonical URLs without /close-focus 
 
 test('resolveRouteSeoMetadata produces concise titles, descriptions, distinct h1s, and canonical URLs', () => {
   const home = resolveRouteSeoMetadata({
-    activeView: 'gallery',
+    activeView: 'cover',
     category: 'close-focus',
   });
   assert.equal(home.canonicalUrl, 'https://axxxkxxxa.com/');
@@ -68,6 +68,13 @@ test('resolveRouteSeoMetadata produces concise titles, descriptions, distinct h1
   assert.ok(home.description.length >= 120 && home.description.length <= 175);
   assert.ok(home.description.includes('PhotoVogue'));
   assert.equal(home.description.includes('35AWARDS'), false);
+
+  const closeFocus = resolveRouteSeoMetadata({
+    activeView: 'gallery',
+    category: 'close-focus',
+  });
+  assert.equal(closeFocus.canonicalUrl, 'https://axxxkxxxa.com/close-focus');
+  assert.ok(closeFocus.title.includes('Close Focus'));
 
   const info = resolveRouteSeoMetadata({
     activeView: 'info',
@@ -92,9 +99,10 @@ test('resolveRouteSeoMetadata produces concise titles, descriptions, distinct h1
 
   const uniqueHeadings = new Set([
     home.heading,
+    closeFocus.heading,
     outdoor.heading,
     fantasy.heading,
     info.heading,
   ]);
-  assert.equal(uniqueHeadings.size, 4);
+  assert.equal(uniqueHeadings.size, 5);
 });

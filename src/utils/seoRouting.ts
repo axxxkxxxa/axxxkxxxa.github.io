@@ -24,7 +24,15 @@ const ROUTE_SEO_TABLE: Record<string, Omit<RouteSeoMetadata, 'canonicalUrl'>> = 
     description:
       'Still life, food, abstract & fine art photographer Karina Aleksandrova (AxxxKxxxA). Featured in PhotoVogue, 1x.com, VSCO, Apple & ZEISS. Commissions, prints & licensing.',
     heading:
-      'Karina Aleksandrova (AxxxKxxxA) — Close Focus Still Life, Food & Fine Art Photographer',
+      'Karina Aleksandrova (AxxxKxxxA) — Still Life, Outdoor & Fine Art Photography Portfolio',
+  },
+  '/close-focus': {
+    path: '/close-focus',
+    title: 'Close Focus — Still Life & Food Photography | AxxxKxxxA',
+    description:
+      'Close Focus still life, food, botanical, and abstract macro photography by Karina Aleksandrova (AxxxKxxxA). Archival prints, editorial commissions & licensing worldwide.',
+    heading:
+      'Close Focus — Still Life, Food & Botanical Fine Art Photography by Karina Aleksandrova (AxxxKxxxA)',
   },
   '/outdoor': {
     path: '/outdoor',
@@ -81,12 +89,11 @@ export function parsePortfolioRoute(pathname: string): PortfolioRouteState {
 
 /**
  * Builds the single canonical path for a given portfolio state.
- * Keeps 4 clean canonical URLs: /, /outdoor, /fantasy, /info.
+ * Keeps 5 clean canonical URLs: /, /close-focus, /outdoor, /fantasy, /info.
  */
 export function buildPortfolioPath(state: PortfolioRouteState): string {
   if (state.activeView === 'info') return '/info';
   if (state.activeView === 'cover') return '/';
-  if (state.category === 'close-focus') return '/';
   return `/${state.category}`;
 }
 

@@ -25,7 +25,14 @@ import {
   preloadCategoryWorks,
 } from './utils/preloadPortfolio';
 
-type TransitionPhase = 'idle' | 'cover-to-ribbon' | 'ribbon-to-cover' | 'switching-category';
+type TransitionPhase =
+  | 'idle'
+  | 'cover-entering'
+  | 'cover-to-ribbon'
+  | 'ribbon-to-cover'
+  | 'cover-to-info'
+  | 'info-to-cover'
+  | 'switching-category';
 
 export default function App() {
   const initialRoute = useMemo(
@@ -44,11 +51,10 @@ export default function App() {
     initialRoute.category
   );
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle');
-  const [chosenSlice, setChosenSlice] = useState<PortfolioCategoryId | null>(null);
-  const [returnViewFromInfo, setReturnViewFromInfo] = useState<'cover' | 'gallery'>(
-    initialRoute.activeView === 'gallery' ? 'gallery' : 'cover'
+  const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>(
+    initialRoute.activeView === 'cover' ? 'cover-entering' : 'idle'
   );
+  const [chosenSlice, setChosenSlice] = useState<PortfolioCategoryId | null>(null);
 
   const progressFillRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -61,6 +67,21 @@ export default function App() {
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
+
+  // Softly focus the Triptych Cover into sharpness on initial site arrival
+  useEffect(() => {
+    if (initialRoute.activeView !== 'cover') return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setTransitionPhase((prev) => (prev === 'cover-entering' ? 'idle' : prev));
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [initialRoute.activeView]);
 
   const activeWorks = useMemo(
     () => getWorksByCategory(selectedCategory),
@@ -76,8 +97,6 @@ export default function App() {
       try {
         if (window.location.pathname !== targetPath) {
           window.history.pushState(nextState, '', targetPath);
-        } else {
-          window.history.pushState(nextState, '', targetPath);
         }
       } catch {
         // Ignore restricted history API contexts
@@ -85,23 +104,6 @@ export default function App() {
     },
     []
   );
-
-  // Normalize legacy `/close-focus` path onto canonical `/` while keeping the Close Focus gallery open
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const cleaned = window.location.pathname.toLowerCase().replace(/\/+$/, '');
-    if (cleaned === '/close-focus') {
-      try {
-        window.history.replaceState(
-          { activeView: 'gallery', category: 'close-focus' },
-          '',
-          '/'
-        );
-      } catch {
-        // Ignore restricted history API contexts
-      }
-    }
-  }, []);
 
   // Deferred GA4 initialization (load + 2.5s or first user interaction)
   useEffect(() => {
@@ -165,7 +167,14 @@ export default function App() {
   // Enter a series from the Triptych Cover with slow optical defocus -> crisp free-flow ribbon
   const handleEnterSeriesFromCover = useCallback(
     (category: PortfolioCategoryId) => {
-      if (transitionPhase !== 'idle' && transitionPhase !== 'ribbon-to-cover') return;
+      if (
+        transitionPhase !== 'idle' &&
+        transitionPhase !== 'cover-entering' &&
+        transitionPhase !== 'ribbon-to-cover' &&
+        transitionPhase !== 'info-to-cover'
+      ) {
+        return;
+      }
       clearTimers();
       preloadCategoryWorks(category);
 
@@ -215,19 +224,15 @@ export default function App() {
     [selectedCategory, activeView, clearTimers, syncBrowserUrl]
   );
 
-  // Return smoothly to the 3-segment Triptych Cover via slow optical defocus
+  // Return smoothly to the 3-segment Triptych Cover via slow optical defocus (from both Gallery and Info)
   const handleReturnToCover = useCallback(() => {
     clearTimers();
     if (activeView === 'cover') return;
 
-    if (activeView === 'info') {
-      setActiveView('cover');
-      setTransitionPhase('idle');
-      syncBrowserUrl({ activeView: 'cover', category: selectedCategory });
-      return;
-    }
+    const exitPhase: TransitionPhase =
+      activeView === 'info' ? 'info-to-cover' : 'ribbon-to-cover';
 
-    setTransitionPhase('ribbon-to-cover');
+    setTransitionPhase(exitPhase);
     syncBrowserUrl({ activeView: 'cover', category: selectedCategory });
 
     const t1 = window.setTimeout(() => {
@@ -241,20 +246,27 @@ export default function App() {
     timersRef.current.push(t1);
   }, [activeView, selectedCategory, clearTimers, syncBrowserUrl]);
 
+  // Enter Info with the same optical defocus transition and immersive EXIT header as the gallery
   const handleToggleInfo = useCallback(() => {
     clearTimers();
-    setTransitionPhase('idle');
-    setActiveView((prev) => {
-      if (prev !== 'info') {
-        setReturnViewFromInfo(prev === 'gallery' ? 'gallery' : 'cover');
-        syncBrowserUrl({ activeView: 'info', category: selectedCategory });
-        trackPortfolioEvent('open_info');
-        return 'info';
-      }
-      syncBrowserUrl({ activeView: returnViewFromInfo, category: selectedCategory });
-      return returnViewFromInfo;
-    });
-  }, [clearTimers, returnViewFromInfo, selectedCategory, syncBrowserUrl]);
+    if (activeView === 'info') {
+      handleReturnToCover();
+      return;
+    }
+
+    setTransitionPhase('cover-to-info');
+    syncBrowserUrl({ activeView: 'info', category: selectedCategory });
+    trackPortfolioEvent('open_info');
+
+    const t1 = window.setTimeout(() => {
+      setActiveView('info');
+      const t2 = window.setTimeout(() => {
+        setTransitionPhase('idle');
+      }, 50);
+      timersRef.current.push(t2);
+    }, 340);
+    timersRef.current.push(t1);
+  }, [activeView, clearTimers, handleReturnToCover, selectedCategory, syncBrowserUrl]);
 
   const handleProjectsClick = useCallback(() => {
     trackPortfolioEvent('click_dialogue_telegram');
@@ -266,17 +278,13 @@ export default function App() {
     }
   }, []);
 
-  // Escape exits Info or returns smoothly from series ribbon back to the Triptych Cover
+  // Escape exits both Info and series ribbon smoothly back to the Triptych Cover
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key !== 'Escape') return;
 
-      if (activeView === 'info') {
-        event.preventDefault();
-        setActiveView(returnViewFromInfo);
-        syncBrowserUrl({ activeView: returnViewFromInfo, category: selectedCategory });
-      } else if (activeView === 'gallery') {
+      if (activeView === 'info' || activeView === 'gallery') {
         event.preventDefault();
         handleReturnToCover();
       }
@@ -284,7 +292,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeView, returnViewFromInfo, selectedCategory, syncBrowserUrl, handleReturnToCover]);
+  }, [activeView, handleReturnToCover]);
 
   // Track artwork views after visitor settles on a photograph for 1.2s
   useEffect(() => {
@@ -309,9 +317,14 @@ export default function App() {
     : '';
 
   const coverOpticalClass =
-    transitionPhase === 'cover-to-ribbon' || transitionPhase === 'ribbon-to-cover'
-      ? 'optical-layer optical-layer--cover-defocus'
-      : 'optical-layer optical-layer--cover-active';
+    transitionPhase === 'cover-entering'
+      ? 'optical-layer optical-layer--cover-entering'
+      : transitionPhase === 'cover-to-ribbon' ||
+          transitionPhase === 'ribbon-to-cover' ||
+          transitionPhase === 'cover-to-info' ||
+          transitionPhase === 'info-to-cover'
+        ? 'optical-layer optical-layer--cover-defocus'
+        : 'optical-layer optical-layer--cover-active';
 
   const ribbonOpticalClass =
     transitionPhase === 'cover-to-ribbon' || transitionPhase === 'ribbon-to-cover'
@@ -320,13 +333,20 @@ export default function App() {
         ? 'optical-layer optical-layer--ribbon-switching'
         : 'optical-layer optical-layer--ribbon-active';
 
+  const infoOpticalClass =
+    transitionPhase === 'cover-to-info' || transitionPhase === 'info-to-cover'
+      ? 'optical-layer optical-layer--info-entering'
+      : 'optical-layer optical-layer--info-active';
+
   const formattedCounter = `${String(currentIndex + 1).padStart(2, '0')} / ${String(
     Math.max(1, activeWorks.length)
   ).padStart(2, '0')}`;
 
-  const isImmersiveGallery =
+  const isImmersiveExitMode =
     (activeView === 'gallery' && transitionPhase !== 'ribbon-to-cover') ||
-    transitionPhase === 'cover-to-ribbon';
+    (activeView === 'info' && transitionPhase !== 'info-to-cover') ||
+    transitionPhase === 'cover-to-ribbon' ||
+    transitionPhase === 'cover-to-info';
 
   return (
     <div
@@ -340,7 +360,7 @@ export default function App() {
     >
       <TopBar
         activeView={activeView}
-        isImmersiveGallery={isImmersiveGallery}
+        isImmersiveGallery={isImmersiveExitMode}
         onToggleInfo={handleToggleInfo}
         onBrandClick={handleReturnToCover}
         onExitGallery={handleReturnToCover}
@@ -433,7 +453,7 @@ export default function App() {
         )}
 
         {activeView === 'info' && (
-          <div className="relative flex min-h-full w-full max-w-[920px] flex-col items-center">
+          <div className={`relative flex min-h-full w-full max-w-[920px] flex-col items-center ${infoOpticalClass}`}>
             <InfoView key="info-mode" />
           </div>
         )}

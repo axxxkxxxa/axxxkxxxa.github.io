@@ -72,7 +72,8 @@ export function TopBar({
   const projectsRgb = useDotRgbBurst();
   const exitRgb = useDotRgbBurst();
 
-  const handleInfoClick = () => {
+  const handleInfoClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.blur();
     infoRgb.triggerBurst();
     onToggleInfo();
   };
@@ -90,7 +91,7 @@ export function TopBar({
 
   return (
     <header className="relative z-20 flex h-[64px] w-full shrink-0 items-center justify-center px-5 sm:h-[82px] sm:px-9 lg:h-[88px] lg:px-11">
-      {/* Primary Cover/Info Navigation: smoothly fades out when entering the series ribbon */}
+      {/* Primary Cover Navigation: smoothly fades out when entering a series ribbon or Info */}
       <div
         data-testid="topbar-primary-layer"
         data-hidden={isImmersiveGallery ? 'true' : 'false'}
@@ -168,7 +169,7 @@ export function TopBar({
         </a>
       </div>
 
-      {/* Immersive Gallery Mode: single sculpted pixel-font EXIT with ultra-subtle autonomous RGB breath */}
+      {/* Immersive Gallery & Info Mode: single sculpted pixel-font EXIT with ultra-subtle autonomous RGB breath */}
       <div
         data-testid="topbar-exit-layer"
         data-visible={isImmersiveGallery ? 'true' : 'false'}
@@ -180,7 +181,7 @@ export function TopBar({
           tabIndex={isImmersiveGallery ? 0 : -1}
           onClick={handleExitClick}
           onPointerLeave={exitRgb.handlePointerLeave}
-          aria-label="Exit gallery and return to cover"
+          aria-label="Exit and return to cover"
           data-rgb-burst={exitRgb.isBursting ? 'true' : 'false'}
           data-rgb-suppress-hover={exitRgb.isHoverSuppressed ? 'true' : 'false'}
           data-testid="gallery-exit-button"
