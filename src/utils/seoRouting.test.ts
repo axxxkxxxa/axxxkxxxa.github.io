@@ -8,7 +8,7 @@ import {
 
 test('parsePortfolioRoute maps clean URLs and trailing slashes to exact views', () => {
   assert.deepEqual(parsePortfolioRoute('/'), {
-    activeView: 'gallery',
+    activeView: 'cover',
     category: 'close-focus',
   });
   assert.deepEqual(parsePortfolioRoute('/close-focus/'), {
@@ -28,12 +28,16 @@ test('parsePortfolioRoute maps clean URLs and trailing slashes to exact views', 
     category: 'close-focus',
   });
   assert.deepEqual(parsePortfolioRoute('/unknown-path'), {
-    activeView: 'gallery',
+    activeView: 'cover',
     category: 'close-focus',
   });
 });
 
 test('buildPortfolioPath constructs 4 clean canonical URLs without /close-focus duplicate', () => {
+  assert.equal(
+    buildPortfolioPath({ activeView: 'cover', category: 'close-focus' }),
+    '/'
+  );
   assert.equal(
     buildPortfolioPath({ activeView: 'gallery', category: 'close-focus' }),
     '/'

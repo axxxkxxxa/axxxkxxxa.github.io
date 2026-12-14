@@ -426,9 +426,16 @@ export default defineConfig(() => {
 
           const rawIndexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
-          // 1. Enrich root dist/index.html (Close Focus lead series) with 10 matching ImageObjects, LCP preload & noscript
+          // 1. Enrich root dist/index.html with all Close Focus ImageObjects, triptych cover preloads & noscript
           const closeFocusPhotos = photosByCategory['close-focus'];
-          const homeLeadPhoto = closeFocusPhotos[0];
+          const triptychCoverPhotos = [
+            closeFocusPhotos.find((p) => p.filename.startsWith('08-macro-botanical-photography-calendula')) ??
+              closeFocusPhotos[0],
+            photosByCategory.outdoor.find((p) => p.filename.startsWith('02-black-and-white-street-photography-overhead')) ??
+              photosByCategory.outdoor[0],
+            photosByCategory.fantasy[0],
+          ].filter((p): p is DiscoveredBuildPhoto => Boolean(p));
+
           let homeHtml = rawIndexHtml
             .replace(
               /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
@@ -442,11 +449,11 @@ export default defineConfig(() => {
                 closeFocusPhotos
               )
             );
-          if (homeLeadPhoto) {
-            homeHtml = homeHtml.replace(
-              '</head>',
-              `${buildResponsivePreloadTag(homeLeadPhoto)}\n  </head>`
-            );
+          if (triptychCoverPhotos.length > 0) {
+            const preloadTags = triptychCoverPhotos
+              .map((photo) => buildResponsivePreloadTag(photo))
+              .join('\n');
+            homeHtml = homeHtml.replace('</head>', `${preloadTags}\n  </head>`);
           }
           fs.writeFileSync(indexHtmlPath, homeHtml, 'utf8');
 

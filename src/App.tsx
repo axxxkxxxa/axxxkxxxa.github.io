@@ -1,22 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CategoryBar } from './components/CategoryBar';
-import { GalleryStage } from './components/GalleryStage';
 import { InfoView } from './components/InfoView';
+import { RibbonGalleryStage } from './components/RibbonGalleryStage';
 import { TopBar, type ActiveView } from './components/TopBar';
+import { TriptychCover } from './components/TriptychCover';
 import {
   getWorksByCategory,
   type PortfolioCategoryId,
 } from './data/portfolio';
-import {
-  createTrackpadWheelController,
-  evaluateHorizontalSwipe,
-  wrapIndex,
-  type GalleryDirection,
-} from './utils/galleryNavigation';
-import {
-  DEFAULT_PAPER_PALETTE,
-  type AmbientPaperPalette,
-} from './utils/ambientPaperTone';
 import {
   applyRouteSeoMetadata,
   buildPortfolioPath,
@@ -29,15 +20,12 @@ import {
   trackPageView,
   trackPortfolioEvent,
 } from './utils/analytics';
+import {
+  preloadAllPortfolioWorks,
+  preloadCategoryWorks,
+} from './utils/preloadPortfolio';
 
-interface TouchTracker {
-  startX: number;
-  startY: number;
-  startTime: number;
-  lastX: number;
-  lastY: number;
-  isHorizontalLocked: boolean;
-}
+type TransitionPhase = 'idle' | 'cover-to-ribbon' | 'ribbon-to-cover' | 'switching-category';
 
 export default function App() {
   const initialRoute = useMemo(
@@ -45,7 +33,7 @@ export default function App() {
       typeof window !== 'undefined'
         ? parsePortfolioRoute(window.location.pathname)
         : {
-            activeView: 'gallery' as ActiveView,
+            activeView: 'cover' as ActiveView,
             category: 'close-focus' as PortfolioCategoryId,
           },
     []
@@ -56,19 +44,23 @@ export default function App() {
     initialRoute.category
   );
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [direction, setDirection] = useState<GalleryDirection>(1);
-  const [dragOffsetPx, setDragOffsetPx] = useState<number>(0);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-
-  const wheelControllerRef = useRef(
-    createTrackpadWheelController({
-      threshold: 42,
-      cooldownMs: 380,
-      gestureGapMs: 145,
-      reaccelerationRatio: 1.65,
-    })
+  const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle');
+  const [chosenSlice, setChosenSlice] = useState<PortfolioCategoryId | null>(null);
+  const [returnViewFromInfo, setReturnViewFromInfo] = useState<'cover' | 'gallery'>(
+    initialRoute.activeView === 'gallery' ? 'gallery' : 'cover'
   );
-  const touchRef = useRef<TouchTracker | null>(null);
+
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const activeWorks = useMemo(
     () => getWorksByCategory(selectedCategory),
@@ -77,67 +69,24 @@ export default function App() {
 
   const activeWork = activeWorks[currentIndex] ?? activeWorks[0];
 
-  // Static build-time precomputed archival wall mood (zero runtime <canvas> or rAF loops)
-  const ambientPalette: AmbientPaperPalette =
-    activeView === 'gallery' && activeWork
-      ? activeWork.palette
-      : DEFAULT_PAPER_PALETTE;
-
-  // Dual-layer aura buffer for gentle GPU opacity crossfade between photo moods
-  const [auraLayers, setAuraLayers] = useState<
-    [AmbientPaperPalette, AmbientPaperPalette]
-  >([ambientPalette, ambientPalette]);
-  const [activeAuraLayer, setActiveAuraLayer] = useState<0 | 1>(0);
-  const auraSlotRef = useRef<0 | 1>(0);
-  const lastPaperHexRef = useRef<string>(ambientPalette.paperHex);
-
-  useEffect(() => {
-    if (ambientPalette.paperHex === lastPaperHexRef.current) return;
-    lastPaperHexRef.current = ambientPalette.paperHex;
-    const nextSlot: 0 | 1 = auraSlotRef.current === 0 ? 1 : 0;
-    auraSlotRef.current = nextSlot;
-    setAuraLayers((layers) =>
-      nextSlot === 0 ? [ambientPalette, layers[1]] : [layers[0], ambientPalette]
-    );
-    setActiveAuraLayer(nextSlot);
-  }, [ambientPalette]);
-
-  // Apply paper background via CSS variable (smooth CSS transition: 650ms ease)
-  // and update existing <meta name="theme-color"> ONCE after 350ms settle (no DOM removal/re-insertion)
-  useEffect(() => {
-    document.documentElement.style.setProperty('--bg-canvas', ambientPalette.paperHex);
-
-    const metaTimer = window.setTimeout(() => {
-      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-      if (!meta) {
-        meta = document.createElement('meta');
-        meta.name = 'theme-color';
-        document.head.appendChild(meta);
-      }
-      if (meta.getAttribute('content') !== ambientPalette.paperHex) {
-        meta.setAttribute('content', ambientPalette.paperHex);
-      }
-    }, 350);
-
-    return () => window.clearTimeout(metaTimer);
-  }, [ambientPalette.paperHex]);
-
   const syncBrowserUrl = useCallback(
     (nextState: { activeView: ActiveView; category: PortfolioCategoryId }) => {
       if (typeof window === 'undefined') return;
       const targetPath = buildPortfolioPath(nextState);
-      if (window.location.pathname !== targetPath) {
-        try {
+      try {
+        if (window.location.pathname !== targetPath) {
           window.history.pushState(nextState, '', targetPath);
-        } catch {
-          // Ignore restricted history API contexts
+        } else {
+          window.history.pushState(nextState, '', targetPath);
         }
+      } catch {
+        // Ignore restricted history API contexts
       }
     },
     []
   );
 
-  // Normalize legacy `/close-focus` path onto canonical `/` without adding a duplicate history entry
+  // Normalize legacy `/close-focus` path onto canonical `/` while keeping the Close Focus gallery open
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const cleaned = window.location.pathname.toLowerCase().replace(/\/+$/, '');
@@ -159,12 +108,22 @@ export default function App() {
     initAnalytics(GA_MEASUREMENT_ID);
   }, []);
 
-  // Silently warm upright Cormorant Garamond (used in /info) from local /fonts/*.woff2
-  // so opening Info never flashes fallback system serif fonts
+  // Silently warm Cormorant Garamond from local /fonts/*.woff2 so opening Info never flashes fallback serifs
   useEffect(() => {
     if (typeof document === 'undefined' || !document.fonts?.load) return;
     void document.fonts.load('400 18px "Cormorant Garamond"');
     void document.fonts.load('italic 400 16px "Cormorant Garamond"');
+  }, []);
+
+  // Quietly warm all portfolio AVIF/WebP images after initial cover paint so scrolling
+  // far down any ribbon or switching categories is instantaneous with zero unloaded gaps
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      preloadAllPortfolioWorks(selectedCategory);
+    }, 350);
+    return () => window.clearTimeout(timer);
+    // Run once after initial mount with the initial route category prioritized
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const routeSeoMeta = useMemo(
@@ -177,193 +136,157 @@ export default function App() {
     trackPageView(routeSeoMeta.path, routeSeoMeta.title);
   }, [routeSeoMeta]);
 
-  // Support browser Back / Forward navigation across /, /outdoor, /fantasy, /info
+  // Support browser Back / Forward navigation cleanly across cover, series, and info
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (event: PopStateEvent) => {
+      clearTimers();
+      setTransitionPhase('idle');
+      setChosenSlice(null);
+
+      const state = event.state as
+        | { activeView?: ActiveView; category?: PortfolioCategoryId }
+        | null;
+      if (state?.activeView && state?.category) {
+        setActiveView(state.activeView);
+        setSelectedCategory(state.category);
+        setCurrentIndex(0);
+        return;
+      }
+
       const parsed = parsePortfolioRoute(window.location.pathname);
       setActiveView(parsed.activeView);
-      if (parsed.category !== selectedCategory) {
-        wheelControllerRef.current.reset();
-        setSelectedCategory(parsed.category);
-        setCurrentIndex(0);
-        setDirection(1);
-      }
+      setSelectedCategory(parsed.category);
+      setCurrentIndex(0);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [selectedCategory]);
+  }, [clearTimers]);
 
-  const stepSlide = useCallback(
-    (delta: GalleryDirection) => {
-      if (activeWorks.length <= 1) return;
-      setDirection(delta);
-      setCurrentIndex((prev) => wrapIndex(prev, delta, activeWorks.length));
+  // Enter a series from the Triptych Cover with slow optical defocus -> crisp free-flow ribbon
+  const handleEnterSeriesFromCover = useCallback(
+    (category: PortfolioCategoryId) => {
+      if (transitionPhase !== 'idle' && transitionPhase !== 'ribbon-to-cover') return;
+      clearTimers();
+      preloadCategoryWorks(category);
+
+      setChosenSlice(category);
+      setSelectedCategory(category);
+      setCurrentIndex(0);
+      setTransitionPhase('cover-to-ribbon');
+      syncBrowserUrl({ activeView: 'gallery', category });
+      trackPortfolioEvent('select_category', { category });
+
+      // Slow optical defocus of triptych, then reveal ribbon focusing into sharpness
+      const t1 = window.setTimeout(() => {
+        setActiveView('gallery');
+        const t2 = window.setTimeout(() => {
+          setTransitionPhase('idle');
+          setChosenSlice(null);
+        }, 60);
+        timersRef.current.push(t2);
+      }, 420);
+      timersRef.current.push(t1);
     },
-    [activeWorks.length]
+    [transitionPhase, clearTimers, syncBrowserUrl]
   );
 
-  const handleNext = useCallback(() => stepSlide(1), [stepSlide]);
-  const handlePrev = useCallback(() => stepSlide(-1), [stepSlide]);
-
+  // Switch between Close Focus / Outdoor / Fantasy while inside the ribbon
   const handleSelectCategory = useCallback(
     (nextCategory: PortfolioCategoryId) => {
       if (nextCategory === selectedCategory && activeView === 'gallery') return;
-      wheelControllerRef.current.reset();
-      setSelectedCategory(nextCategory);
-      setActiveView('gallery');
-      setCurrentIndex(0);
-      setDirection(1);
+      clearTimers();
+      preloadCategoryWorks(nextCategory);
+
+      setTransitionPhase('switching-category');
       syncBrowserUrl({ activeView: 'gallery', category: nextCategory });
       trackPortfolioEvent('select_category', { category: nextCategory });
+
+      const t1 = window.setTimeout(() => {
+        setSelectedCategory(nextCategory);
+        setCurrentIndex(0);
+        setActiveView('gallery');
+        const t2 = window.setTimeout(() => {
+          setTransitionPhase('idle');
+        }, 40);
+        timersRef.current.push(t2);
+      }, 220);
+      timersRef.current.push(t1);
     },
-    [selectedCategory, activeView, syncBrowserUrl]
+    [selectedCategory, activeView, clearTimers, syncBrowserUrl]
   );
 
+  // Return smoothly to the 3-segment Triptych Cover via slow optical defocus
+  const handleReturnToCover = useCallback(() => {
+    clearTimers();
+    if (activeView === 'cover') return;
+
+    if (activeView === 'info') {
+      setActiveView('cover');
+      setTransitionPhase('idle');
+      syncBrowserUrl({ activeView: 'cover', category: selectedCategory });
+      return;
+    }
+
+    setTransitionPhase('ribbon-to-cover');
+    syncBrowserUrl({ activeView: 'cover', category: selectedCategory });
+
+    const t1 = window.setTimeout(() => {
+      setActiveView('cover');
+      setCurrentIndex(0);
+      const t2 = window.setTimeout(() => {
+        setTransitionPhase('idle');
+      }, 50);
+      timersRef.current.push(t2);
+    }, 340);
+    timersRef.current.push(t1);
+  }, [activeView, selectedCategory, clearTimers, syncBrowserUrl]);
+
   const handleToggleInfo = useCallback(() => {
+    clearTimers();
+    setTransitionPhase('idle');
     setActiveView((prev) => {
-      if (prev === 'gallery') {
+      if (prev !== 'info') {
+        setReturnViewFromInfo(prev === 'gallery' ? 'gallery' : 'cover');
         syncBrowserUrl({ activeView: 'info', category: selectedCategory });
         trackPortfolioEvent('open_info');
         return 'info';
       }
-      syncBrowserUrl({ activeView: 'gallery', category: selectedCategory });
-      return 'gallery';
+      syncBrowserUrl({ activeView: returnViewFromInfo, category: selectedCategory });
+      return returnViewFromInfo;
     });
-  }, [selectedCategory, syncBrowserUrl]);
-
-  const handleBrandClick = useCallback(() => {
-    setActiveView('gallery');
-    syncBrowserUrl({ activeView: 'gallery', category: selectedCategory });
-  }, [selectedCategory, syncBrowserUrl]);
+  }, [clearTimers, returnViewFromInfo, selectedCategory, syncBrowserUrl]);
 
   const handleProjectsClick = useCallback(() => {
     trackPortfolioEvent('click_dialogue_telegram');
   }, []);
 
-  // MacBook trackpad & discrete mouse wheel -> crisp single-step navigation with inertia guard
-  useEffect(() => {
-    if (activeView !== 'gallery' || activeWorks.length <= 1) {
-      return;
+  const handleProgressChange = useCallback((progress: number) => {
+    if (progressFillRef.current) {
+      progressFillRef.current.style.transform = `scaleX(${Math.max(0.06, progress).toFixed(4)})`;
     }
+  }, []);
 
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const dir = wheelControllerRef.current.handleWheel({
-        deltaX: event.deltaX,
-        deltaY: event.deltaY,
-        deltaMode: event.deltaMode,
-        timestamp: performance.now(),
-      });
-      if (dir !== 0) {
-        stepSlide(dir);
-      }
-    };
-
-    window.addEventListener('wheel', onWheel, { passive: false });
-    return () => window.removeEventListener('wheel', onWheel);
-  }, [activeView, activeWorks.length, stepSlide]);
-
-  // Keyboard accessibility: arrows glide through current category, Escape exits Info
+  // Escape exits Info or returns smoothly from series ribbon back to the Triptych Cover
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== 'Escape') return;
 
-      if (event.key === 'Escape' && activeView === 'info') {
+      if (activeView === 'info') {
         event.preventDefault();
-        setActiveView('gallery');
-        syncBrowserUrl({ activeView: 'gallery', category: selectedCategory });
-        return;
-      }
-
-      if (activeView !== 'gallery' || activeWorks.length <= 1) {
-        return;
-      }
-
-      if (
-        event.key === 'ArrowRight' ||
-        event.key === 'ArrowDown' ||
-        event.key === 'PageDown'
-      ) {
+        setActiveView(returnViewFromInfo);
+        syncBrowserUrl({ activeView: returnViewFromInfo, category: selectedCategory });
+      } else if (activeView === 'gallery') {
         event.preventDefault();
-        stepSlide(1);
-      } else if (
-        event.key === 'ArrowLeft' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'PageUp'
-      ) {
-        event.preventDefault();
-        stepSlide(-1);
+        handleReturnToCover();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeView, activeWorks.length, selectedCategory, syncBrowserUrl, stepSlide]);
+  }, [activeView, returnViewFromInfo, selectedCategory, syncBrowserUrl, handleReturnToCover]);
 
-  // Mobile horizontal touch swipe with subtle GPU-only drag feedback
-  const handleTouchStart = (event: React.TouchEvent<HTMLElement>) => {
-    if (activeView !== 'gallery' || activeWorks.length <= 1 || event.touches.length !== 1) {
-      return;
-    }
-    const touch = event.touches[0];
-    touchRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      startTime: performance.now(),
-      lastX: touch.clientX,
-      lastY: touch.clientY,
-      isHorizontalLocked: false,
-    };
-  };
-
-  const handleTouchMove = (event: React.TouchEvent<HTMLElement>) => {
-    if (activeView !== 'gallery' || !touchRef.current || event.touches.length !== 1) {
-      return;
-    }
-
-    const touch = event.touches[0];
-    const dx = touch.clientX - touchRef.current.startX;
-    const dy = touch.clientY - touchRef.current.startY;
-    touchRef.current.lastX = touch.clientX;
-    touchRef.current.lastY = touch.clientY;
-
-    if (!touchRef.current.isHorizontalLocked) {
-      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-        touchRef.current.isHorizontalLocked = true;
-        setIsDragging(true);
-      } else if (Math.abs(dy) > 18) {
-        touchRef.current = null;
-        return;
-      }
-    }
-
-    if (touchRef.current?.isHorizontalLocked) {
-      const clamped = Math.max(-140, Math.min(140, dx));
-      setDragOffsetPx(clamped);
-    }
-  };
-
-  const handleTouchEnd = () => {
-    const tracker = touchRef.current;
-    touchRef.current = null;
-    setIsDragging(false);
-    setDragOffsetPx(0);
-
-    if (activeView !== 'gallery' || !tracker) return;
-
-    const result = evaluateHorizontalSwipe(
-      tracker.startX,
-      tracker.startY,
-      tracker.lastX,
-      tracker.lastY,
-      performance.now() - tracker.startTime
-    );
-    if (result.direction !== 0) {
-      stepSlide(result.direction);
-    }
-  };
-
-  // Track artwork views after visitor settles for 1.2s
+  // Track artwork views after visitor settles on a photograph for 1.2s
   useEffect(() => {
     if (activeView !== 'gallery' || !activeWork) return;
     const viewTimer = window.setTimeout(() => {
@@ -385,96 +308,92 @@ export default function App() {
         .join(' — ')
     : '';
 
+  const coverOpticalClass =
+    transitionPhase === 'cover-to-ribbon' || transitionPhase === 'ribbon-to-cover'
+      ? 'optical-layer optical-layer--cover-defocus'
+      : 'optical-layer optical-layer--cover-active';
+
+  const ribbonOpticalClass =
+    transitionPhase === 'cover-to-ribbon' || transitionPhase === 'ribbon-to-cover'
+      ? 'optical-layer optical-layer--ribbon-entering'
+      : transitionPhase === 'switching-category'
+        ? 'optical-layer optical-layer--ribbon-switching'
+        : 'optical-layer optical-layer--ribbon-active';
+
+  const formattedCounter = `${String(currentIndex + 1).padStart(2, '0')} / ${String(
+    Math.max(1, activeWorks.length)
+  ).padStart(2, '0')}`;
+
+  const isImmersiveGallery =
+    (activeView === 'gallery' && transitionPhase !== 'ribbon-to-cover') ||
+    transitionPhase === 'cover-to-ribbon';
+
   return (
-    <>
-      {/* Full-bleed CSS-transitioned chameleon canvas extending past iOS Safari bars */}
-      <div
-        aria-hidden="true"
-        className="paper-backdrop pointer-events-none fixed -inset-x-6 -top-[160px] -bottom-[160px] z-0"
-        style={{ backgroundColor: ambientPalette.paperHex }}
+    <div
+      data-testid="portfolio-viewport"
+      data-view={activeView}
+      className="fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#F7F4EF] text-[#2B2522]"
+      style={{
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+      }}
+    >
+      <TopBar
+        activeView={activeView}
+        isImmersiveGallery={isImmersiveGallery}
+        onToggleInfo={handleToggleInfo}
+        onBrandClick={handleReturnToCover}
+        onExitGallery={handleReturnToCover}
+        onProjectsClick={handleProjectsClick}
       />
 
-      {/* Edge-safe ambient daylight aura (pure CSS opacity transition) */}
-      {auraLayers.map((layer, idx) => {
-        const isLayerActive = activeAuraLayer === idx;
-        return (
-          <div
-            key={idx}
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-[900ms] ease-out"
-            style={{
-              opacity: isLayerActive ? layer.auraOpacity : 0,
-              backgroundImage: `radial-gradient(ellipse 76% 56% at 50% 50%, rgba(${layer.auraRgb}, 0.72) 0%, rgba(${layer.auraRgb}, 0.2) 42%, rgba(${layer.auraRgb}, 0) 68%)`,
-            }}
-          />
-        );
-      })}
-
-      <div
-        data-testid="portfolio-viewport"
-        data-view={activeView}
-        data-ambient-bg={ambientPalette.paperHex}
-        data-ambient-mood={ambientPalette.mood}
-        className="fixed inset-0 z-10 flex flex-col overflow-hidden bg-transparent text-[#2B2522]"
-        style={{
-          paddingTop: 'env(safe-area-inset-top)',
-          paddingBottom: 'env(safe-area-inset-bottom)',
-        }}
+      <main
+        className={`relative z-10 flex w-full flex-1 flex-col items-center ${
+          activeView === 'info'
+            ? 'justify-start overflow-y-auto overscroll-contain px-5 pb-4 sm:px-9 sm:pb-6 lg:px-14'
+            : 'justify-center overflow-hidden pb-4 sm:pb-6'
+        }`}
       >
-        <TopBar
-          activeView={activeView}
-          onToggleInfo={handleToggleInfo}
-          onBrandClick={handleBrandClick}
-          onProjectsClick={handleProjectsClick}
-        />
+        <h1 className="sr-only">{routeSeoMeta.heading}</h1>
 
-        {/* Centered exhibition axis with strictly locked heights (CLS = 0) */}
-        <main
-          className={`relative z-10 flex w-full flex-1 flex-col items-center px-5 pb-4 sm:px-9 sm:pb-6 lg:px-14 ${
-            activeView === 'gallery'
-              ? 'justify-center overflow-hidden touch-none'
-              : 'justify-start overflow-y-auto overscroll-contain'
-          }`}
-        >
-          <h1 className="sr-only">{routeSeoMeta.heading}</h1>
-          {activeView === 'gallery' ? (
-            <div className="animate-stage-fade-in flex w-full max-w-[1200px] flex-col items-center">
-              {/* Strictly fixed-height category bar above the photograph */}
-              <div className="mb-3 flex h-[36px] w-full shrink-0 items-center justify-center sm:mb-4">
-                <CategoryBar
-                  activeCategory={selectedCategory}
-                  onSelectCategory={handleSelectCategory}
+        {activeView === 'cover' && (
+          <div className={`flex w-full flex-col items-center justify-center px-5 sm:px-9 lg:px-14 ${coverOpticalClass}`}>
+            <TriptychCover
+              onSelectCategory={handleEnterSeriesFromCover}
+              chosenCategory={chosenSlice}
+            />
+          </div>
+        )}
+
+        {activeView === 'gallery' && (
+          <div className={`flex w-full flex-col items-center ${ribbonOpticalClass}`}>
+            {/* Strictly fixed-height category bar above the horizontal ribbon */}
+            <div className="mb-3 flex h-[36px] w-full shrink-0 items-center justify-center px-5 sm:mb-4">
+              <CategoryBar
+                activeCategory={selectedCategory}
+                onSelectCategory={handleSelectCategory}
+              />
+            </div>
+
+            {/* Full-width free-momentum horizontal ribbon stage matching single-photo height */}
+            <div className="relative h-[50dvh] min-h-[260px] max-h-[540px] w-full shrink-0 sm:h-[55dvh] lg:h-[57dvh]">
+              {activeWorks.length > 0 && (
+                <RibbonGalleryStage
+                  works={activeWorks}
+                  categoryKey={selectedCategory}
+                  isActive={activeView === 'gallery' && transitionPhase === 'idle'}
+                  onActiveIndexChange={setCurrentIndex}
+                  onProgressChange={handleProgressChange}
                 />
-              </div>
+              )}
+            </div>
 
-              {/* Strictly fixed-height central exhibition stage (zero geometry shifts) */}
-              <div
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                onTouchCancel={handleTouchEnd}
-                className="relative h-[50dvh] min-h-[260px] max-h-[560px] w-full shrink-0 sm:h-[55dvh] lg:h-[58dvh]"
-              >
-                {activeWorks.length > 0 && (
-                  <GalleryStage
-                    key={selectedCategory}
-                    works={activeWorks}
-                    categoryKey={selectedCategory}
-                    currentIndex={currentIndex}
-                    direction={direction}
-                    dragOffsetPx={dragOffsetPx}
-                    isDragging={isDragging}
-                    onNext={handleNext}
-                    onPrev={handlePrev}
-                  />
-                )}
-              </div>
-
-              {/* Strictly fixed-height centered caption beneath the photograph (CLS = 0) */}
-              <div
-                data-testid="photo-caption"
-                className="mt-4 flex h-[62px] w-full max-w-[640px] shrink-0 flex-col items-center justify-start overflow-hidden text-center sm:mt-5 sm:h-[48px]"
-              >
+            {/* Centered editorial caption + quiet progress hairline */}
+            <div
+              data-testid="photo-caption"
+              className="mt-4 flex h-[74px] w-full max-w-[640px] shrink-0 flex-col items-center justify-start px-5 text-center sm:mt-5 sm:h-[68px]"
+            >
+              <div className="flex min-h-[38px] flex-col items-center">
                 {activeWork && (activeWork.title || captionSubtitleLine) && (
                   <div
                     key={activeWork.id}
@@ -486,21 +405,39 @@ export default function App() {
                       </span>
                     )}
                     {captionSubtitleLine && (
-                      <span className="font-editorial mt-0.5 line-clamp-2 text-[14px] italic leading-[1.35] text-[#5C534D] sm:text-[15.5px]">
+                      <span className="font-editorial mt-0.5 line-clamp-1 text-[14px] italic leading-[1.35] text-[#5C534D] sm:text-[15.5px]">
                         {captionSubtitleLine}
                       </span>
                     )}
                   </div>
                 )}
               </div>
+
+              <div className="mt-2.5 flex w-[min(240px,62vw)] items-center gap-3">
+                <div className="relative h-px flex-1 overflow-hidden bg-[#2B2522]/12">
+                  <div
+                    ref={progressFillRef}
+                    className="absolute inset-0 origin-left bg-[#2B2522]/55"
+                    style={{ transform: 'scaleX(0.1)' }}
+                  />
+                </div>
+                <span
+                  data-testid="ribbon-counter"
+                  className="min-w-[40px] text-right text-[9.5px] tracking-[0.14em] text-[#766D66] tabular-nums"
+                >
+                  {formattedCounter}
+                </span>
+              </div>
             </div>
-          ) : (
-            <div className="relative flex min-h-full w-full max-w-[920px] flex-col items-center">
-              <InfoView key="info-mode" />
-            </div>
-          )}
-        </main>
-      </div>
-    </>
+          </div>
+        )}
+
+        {activeView === 'info' && (
+          <div className="relative flex min-h-full w-full max-w-[920px] flex-col items-center">
+            <InfoView key="info-mode" />
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

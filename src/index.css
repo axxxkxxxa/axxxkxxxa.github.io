@@ -2,8 +2,24 @@
 
 @font-face {
   font-family: "Plus Jakarta Sans";
-  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
-  font-weight: 400 600;
+  src: url("/fonts/plus-jakarta-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-600.woff2") format("woff2");
+  font-weight: 600;
   font-style: normal;
   font-display: block;
 }
@@ -50,7 +66,6 @@ html {
   min-height: 100lvh;
   overscroll-behavior: none;
   background-color: var(--bg-canvas);
-  transition: background-color 650ms ease;
 }
 
 body {
@@ -62,15 +77,10 @@ body {
   overflow-x: hidden;
   overscroll-behavior: none;
   background-color: var(--bg-canvas);
-  transition: background-color 650ms ease;
   color: var(--ink-primary);
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-.paper-backdrop {
-  transition: background-color 650ms ease;
 }
 
 #root {
@@ -254,6 +264,155 @@ body {
 
   .dot-rgb-trigger:hover:not([data-rgb-suppress-hover="true"]) .dot-rgb-char {
     animation-play-state: running;
+  }
+}
+
+/*
+ * Immersive Gallery Header Chrome & Autonomous Whisper-Subtle RGB EXIT Control
+ * When entering a series ribbon, INFO / AxxxKxxxA / DIALOGUE smoothly dissolve
+ * and a larger pixel-font EXIT control emerges at top center with a barely-there
+ * periodic RGB chromatic breath.
+ */
+.topbar-primary-layer {
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.topbar-primary-layer[data-hidden="true"] {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  pointer-events: none;
+}
+
+.topbar-exit-layer {
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) 140ms,
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1) 140ms,
+    filter 480ms ease 140ms;
+  will-change: opacity, transform, filter;
+}
+
+.topbar-exit-layer[data-visible="false"] {
+  opacity: 0;
+  transform: translate3d(0, 5px, 0);
+  filter: blur(4px);
+  pointer-events: none;
+  transition-delay: 0ms;
+  transition-duration: 300ms;
+}
+
+.topbar-exit-layer[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+@keyframes exit-ambient-rgb-breath {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  77% {
+    opacity: 0.4;
+  }
+  85% {
+    opacity: 0.24;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.exit-rgb-trigger .dot-rgb-base {
+  color: rgba(43, 37, 34, 0.86);
+  transition: color 280ms ease, opacity 340ms ease;
+}
+
+/* Keep EXIT calm charcoal most of the time; whisper a faint pastel RGB breath every ~9s */
+.exit-rgb-trigger .dot-rgb-matrix {
+  opacity: 0;
+  animation: exit-ambient-rgb-breath 9.2s ease-in-out infinite;
+}
+
+.exit-rgb-trigger .dot-rgb-char {
+  animation-play-state: running;
+}
+
+/* Ultra-restrained muted spectral bands embedded deeply inside warm charcoal ink */
+.exit-rgb-trigger .dot-rgb-char-v0 {
+  background-image: linear-gradient(
+    124deg,
+    #2b2522 0%,
+    #2b2522 34%,
+    #c67e99 44%,
+    #c9a063 51%,
+    #5fa69a 58%,
+    #7482c4 65%,
+    #2b2522 74%,
+    #2b2522 100%
+  );
+}
+
+.exit-rgb-trigger .dot-rgb-char-v1 {
+  background-image: linear-gradient(
+    56deg,
+    #2b2522 0%,
+    #2b2522 32%,
+    #7482c4 43%,
+    #5fa69a 51%,
+    #c9a063 59%,
+    #c67e99 66%,
+    #2b2522 76%,
+    #2b2522 100%
+  );
+}
+
+.exit-rgb-trigger .dot-rgb-char-v2 {
+  background-image: linear-gradient(
+    142deg,
+    #2b2522 0%,
+    #2b2522 35%,
+    #5fa69a 45%,
+    #7482c4 54%,
+    #c67e99 63%,
+    #2b2522 73%,
+    #2b2522 100%
+  );
+}
+
+.exit-rgb-trigger .dot-rgb-char-v3 {
+  background-image: linear-gradient(
+    68deg,
+    #2b2522 0%,
+    #2b2522 33%,
+    #c9a063 44%,
+    #c67e99 53%,
+    #7482c4 61%,
+    #5fa69a 68%,
+    #2b2522 77%,
+    #2b2522 100%
+  );
+}
+
+.exit-rgb-trigger[data-rgb-burst="true"] .dot-rgb-matrix,
+.exit-rgb-trigger:focus-visible .dot-rgb-matrix {
+  animation: none;
+  opacity: 0.78;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .exit-rgb-trigger:hover:not([data-rgb-suppress-hover="true"]) .dot-rgb-base {
+    color: #2b2522;
+    opacity: 0.22;
+  }
+
+  .exit-rgb-trigger:hover:not([data-rgb-suppress-hover="true"]) .dot-rgb-matrix {
+    animation: none;
+    opacity: 0.82;
   }
 }
 
@@ -502,6 +661,283 @@ body {
   animation: caption-fade-in 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* =====================================================================
+ * Seamless 3-Segment Diagonal Triptych Cover + Slow Optical Defocus
+ * ===================================================================== */
+.optical-layer {
+  transition:
+    opacity 720ms cubic-bezier(0.32, 0.08, 0.24, 1),
+    transform 780ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 720ms cubic-bezier(0.32, 0.08, 0.24, 1);
+  will-change: opacity, transform, filter;
+}
+
+.optical-layer--cover-active {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.optical-layer--cover-defocus {
+  opacity: 0;
+  transform: scale(1.045);
+  filter: blur(12px);
+  pointer-events: none;
+}
+
+.optical-layer--ribbon-entering {
+  opacity: 0;
+  transform: scale(0.978);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.optical-layer--ribbon-active {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.optical-layer--ribbon-switching {
+  opacity: 0;
+  filter: blur(7px);
+  transition-duration: 240ms;
+}
+
+.triptych-frame {
+  box-shadow: 0 26px 56px -34px rgba(43, 37, 34, 0.26);
+}
+
+/*
+ * Zero-gap diagonal slices (Desktop 3:2 rectangle)
+ * Cut 1: 42% top -> 28% bottom  (gentle tilt)
+ * Cut 2: 77% top -> 56% bottom  (distinct steeper angle)
+ * 0.5–0.6% hidden underlap under the next z-layer guarantees zero subpixel seam.
+ */
+.triptych-slice {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background-color: #1d1a18;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.triptych-slice--1 {
+  z-index: 1;
+  left: 0%;
+  width: 42.6%;
+  clip-path: polygon(0% 0%, 100% 0%, 66.9% 100%, 0% 100%);
+}
+
+.triptych-slice--2 {
+  z-index: 2;
+  left: 28%;
+  width: 49.6%;
+  clip-path: polygon(28.23% 0%, 100% 0%, 57.66% 100%, 0% 100%);
+}
+
+.triptych-slice--3 {
+  z-index: 3;
+  left: 56%;
+  width: 44%;
+  clip-path: polygon(47.73% 0%, 100% 0%, 100% 100%, 0% 100%);
+}
+
+.triptych-slice-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  transform: scale(1.015);
+  filter: brightness(0.95);
+  transition:
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 480ms ease;
+  will-change: transform, filter;
+  pointer-events: none;
+}
+
+/* Curated focal points so each subject sits cleanly inside its diagonal slice */
+.triptych-slice--1 .triptych-slice-photo {
+  object-position: 62% 40%;
+}
+
+.triptych-slice--2 .triptych-slice-photo {
+  object-position: 69% 68%;
+}
+
+.triptych-slice--3 .triptych-slice-photo {
+  object-position: 48% 36%;
+}
+
+/* Quiet bottom atmospheric gradient so crisp white labels read cleanly without dimming the artwork */
+.triptych-slice-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 15, 14, 0.04) 0%,
+    rgba(18, 15, 14, 0.02) 62%,
+    rgba(18, 15, 14, 0.56) 100%
+  );
+  transition: opacity 380ms ease;
+  pointer-events: none;
+}
+
+.triptych-slice-label {
+  position: absolute;
+  bottom: 5.5%;
+  transform: translate3d(-50%, 0, 0);
+  color: #ffffff;
+  text-shadow: 0 1px 14px rgba(10, 8, 7, 0.55);
+  pointer-events: none;
+  transition:
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease;
+}
+
+.triptych-slice--1 .triptych-slice-label {
+  left: 34%;
+}
+
+.triptych-slice--2 .triptych-slice-label {
+  left: 32%;
+}
+
+.triptych-slice--3 .triptych-slice-label {
+  left: 55%;
+}
+
+.triptych-slice-title {
+  display: inline-block;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: letter-spacing 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.triptych-slice:focus-visible .triptych-slice-label {
+  outline: 1px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 6px;
+}
+
+.triptych-slice[data-chosen="true"] .triptych-slice-photo {
+  transform: scale(1.08);
+  filter: brightness(1.02);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .triptych-frame:has(.triptych-slice:hover)
+    .triptych-slice:not(:hover)
+    .triptych-slice-photo {
+    filter: brightness(0.76);
+  }
+
+  .triptych-frame:has(.triptych-slice:hover)
+    .triptych-slice:not(:hover)
+    .triptych-slice-label {
+    opacity: 0.62;
+  }
+
+  .triptych-slice:hover .triptych-slice-photo {
+    transform: scale(1.055);
+    filter: brightness(1.02);
+  }
+
+  .triptych-slice:hover .triptych-slice-label {
+    transform: translate3d(-50%, -4px, 0);
+  }
+
+  .triptych-slice:hover .triptych-slice-title {
+    letter-spacing: 0.26em;
+  }
+}
+
+/* Mobile keeps the exact same horizontal 3:2 diagonal triptych — only scales labels cleanly */
+@media (max-width: 767px) {
+  .triptych-slice-label {
+    bottom: 6%;
+  }
+
+  .triptych-slice--1 .triptych-slice-label {
+    left: 33%;
+  }
+
+  .triptych-slice--2 .triptych-slice-label {
+    left: 31%;
+  }
+
+  .triptych-slice--3 .triptych-slice-label {
+    left: 56%;
+  }
+
+  .triptych-slice-title {
+    font-size: 7.5px;
+    letter-spacing: 0.13em;
+  }
+}
+
+/* =====================================================================
+ * Free-Flow Horizontal Ribbon Gallery
+ * ===================================================================== */
+.ribbon-viewport {
+  cursor: grab;
+  touch-action: none;
+}
+
+.ribbon-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.ribbon-track {
+  will-change: transform;
+}
+
+.ribbon-card {
+  box-shadow: 0 18px 42px -30px rgba(43, 37, 34, 0.22);
+}
+
+.ribbon-card-lqip {
+  position: absolute;
+  inset: -8%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(12px);
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+/* Prevent any browser from painting fallback alt text while an image decodes */
+.ribbon-card-img {
+  position: relative;
+  z-index: 1;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+  will-change: transform, opacity;
+  transform: scale(1.09) translate3d(0px, 0, 0);
+}
+
+.ribbon-card-img.is-loaded {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .brand-shimmer-surface {
     animation: none !important;
@@ -520,11 +956,18 @@ body {
   }
 
   .animate-stage-fade-in,
-  .animate-caption-fade-in {
+  .animate-caption-fade-in,
+  .optical-layer,
+  .topbar-primary-layer,
+  .topbar-exit-layer {
     animation-duration: 140ms !important;
+    transition-duration: 160ms !important;
+    filter: none !important;
   }
 
-  .dot-rgb-char {
+  .dot-rgb-char,
+  .exit-rgb-trigger .dot-rgb-matrix {
+    animation: none !important;
     animation-play-state: paused !important;
   }
 }

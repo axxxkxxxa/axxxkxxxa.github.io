@@ -1,6 +1,6 @@
 import type { PortfolioCategoryId } from './photoDiscovery';
 
-export type PortfolioView = 'gallery' | 'info';
+export type PortfolioView = 'cover' | 'gallery' | 'info';
 
 export interface PortfolioRouteState {
   activeView: PortfolioView;
@@ -59,7 +59,7 @@ function normalizePathname(pathname: string): string {
 
 /**
  * Parses a browser URL pathname into the matching portfolio view & category.
- * Unknown paths and legacy `/close-focus` resolve cleanly to the root Close Focus gallery.
+ * Root `/` opens the triptych cover; `/close-focus`, `/outdoor`, `/fantasy` open directly into their series.
  */
 export function parsePortfolioRoute(pathname: string): PortfolioRouteState {
   const normalized = normalizePathname(pathname);
@@ -73,15 +73,19 @@ export function parsePortfolioRoute(pathname: string): PortfolioRouteState {
   if (normalized === '/fantasy') {
     return { activeView: 'gallery', category: 'fantasy' };
   }
-  return { activeView: 'gallery', category: 'close-focus' };
+  if (normalized === '/close-focus') {
+    return { activeView: 'gallery', category: 'close-focus' };
+  }
+  return { activeView: 'cover', category: 'close-focus' };
 }
 
 /**
  * Builds the single canonical path for a given portfolio state.
- * Root `/` is the sole canonical URL for Close Focus (4 clean site URLs total: /, /outdoor, /fantasy, /info).
+ * Keeps 4 clean canonical URLs: /, /outdoor, /fantasy, /info.
  */
 export function buildPortfolioPath(state: PortfolioRouteState): string {
   if (state.activeView === 'info') return '/info';
+  if (state.activeView === 'cover') return '/';
   if (state.category === 'close-focus') return '/';
   return `/${state.category}`;
 }
