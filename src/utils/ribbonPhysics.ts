@@ -163,3 +163,52 @@ export function computeParallaxShiftPx(
   const normalized = clampValue((cardCenterX - viewportCenterX) / safeW, -1.15, 1.15);
   return Number((normalized * -maxShiftPx).toFixed(2));
 }
+
+export const FILM_COUNTER_DIGIT_HEIGHT_PX = 22;
+
+/**
+ * Computes the exact continuous floating-point frame index (0.0 .. N-1) for the
+ * current horizontal ribbon scroll position so the analog film counter glides
+ * in real-time lockstep with trackpad, wheel, and touch motion.
+ */
+export function computeContinuousFramePosition(
+  cardCenters: readonly number[],
+  viewportCenterX: number
+): number {
+  if (cardCenters.length <= 1) return 0;
+  if (viewportCenterX <= cardCenters[0]) return 0;
+  const lastIndex = cardCenters.length - 1;
+  if (viewportCenterX >= cardCenters[lastIndex]) return lastIndex;
+
+  for (let i = 0; i < lastIndex; i++) {
+    const start = cardCenters[i];
+    const end = cardCenters[i + 1];
+    if (viewportCenterX >= start && viewportCenterX <= end) {
+      const span = Math.max(1, end - start);
+      return i + (viewportCenterX - start) / span;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Maps a continuous 0-based frame position onto vertical translateY offsets (px)
+ * for two independent analog film-counter digit reels (tens & units).
+ * Units glide 1:1 continuously forward; tens stay steady and engage smoothly
+ * like a Geneva-drive gear across every 09 <-> 10, 19 <-> 20 transition.
+ */
+export function computeFilmCounterWheelOffsets(
+  floatIndex: number,
+  digitHeightPx: number = FILM_COUNTER_DIGIT_HEIGHT_PX
+): { tensOffsetPx: number; unitsOffsetPx: number } {
+  const safeFloat = Number.isFinite(floatIndex) ? Math.max(0, floatIndex) : 0;
+  const unitsOffsetPx = Number((-safeFloat * digitHeightPx).toFixed(2));
+
+  const frameFloat = safeFloat + 1;
+  const currentTens = Math.floor(frameFloat / 10);
+  const mod10 = frameFloat % 10;
+  const tensPos = mod10 > 9.15 ? currentTens + (mod10 - 9.15) / 0.85 : currentTens;
+  const tensOffsetPx = Number((-tensPos * digitHeightPx).toFixed(2));
+
+  return { tensOffsetPx, unitsOffsetPx };
+}

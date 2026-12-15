@@ -3,6 +3,7 @@ import { RIBBON_IMAGE_SIZES } from '../utils/preloadPortfolio';
 import type { PhotoWork } from '../data/portfolio';
 import {
   clampValue,
+  computeContinuousFramePosition,
   computeParallaxShiftPx,
   computeRibbonCardSize,
   computeThrowDistance,
@@ -15,7 +16,7 @@ interface RibbonGalleryStageProps {
   categoryKey: string;
   isActive: boolean;
   onActiveIndexChange: (index: number) => void;
-  onProgressChange?: (progress: number) => void;
+  onContinuousFrameChange?: (floatIndex: number) => void;
 }
 
 export function RibbonGalleryStage({
@@ -23,7 +24,7 @@ export function RibbonGalleryStage({
   categoryKey,
   isActive,
   onActiveIndexChange,
-  onProgressChange,
+  onContinuousFrameChange,
 }: RibbonGalleryStageProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -46,9 +47,9 @@ export function RibbonGalleryStage({
   });
 
   const onActiveIndexRef = useRef(onActiveIndexChange);
-  const onProgressRef = useRef(onProgressChange);
+  const onContinuousFrameRef = useRef(onContinuousFrameChange);
   onActiveIndexRef.current = onActiveIndexChange;
-  onProgressRef.current = onProgressChange;
+  onContinuousFrameRef.current = onContinuousFrameChange;
 
   const applyFrameTransforms = useCallback(() => {
     const viewport = viewportRef.current;
@@ -58,11 +59,11 @@ export function RibbonGalleryStage({
     const p = physicsRef.current;
     track.style.transform = `translate3d(${-p.currentX.toFixed(2)}px, 0, 0)`;
 
-    const progress = p.maxScroll > 0 ? clampValue(p.currentX / p.maxScroll, 0, 1) : 1;
-    onProgressRef.current?.(progress);
-
     const vw = viewport.clientWidth || 1;
     const viewportCenter = p.currentX + vw / 2;
+
+    const floatIndex = computeContinuousFramePosition(p.cardCenters, viewportCenter);
+    onContinuousFrameRef.current?.(floatIndex);
 
     for (let i = 0; i < works.length; i++) {
       const img = imgRefs.current[i];

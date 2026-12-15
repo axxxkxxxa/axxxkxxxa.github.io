@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CategoryBar } from './components/CategoryBar';
+import { FilmFrameCounter } from './components/FilmFrameCounter';
 import { InfoView } from './components/InfoView';
 import { RibbonGalleryStage } from './components/RibbonGalleryStage';
 import { TopBar, type ActiveView } from './components/TopBar';
@@ -24,6 +25,10 @@ import {
   preloadAllPortfolioWorks,
   preloadCategoryWorks,
 } from './utils/preloadPortfolio';
+import {
+  computeFilmCounterWheelOffsets,
+  FILM_COUNTER_DIGIT_HEIGHT_PX,
+} from './utils/ribbonPhysics';
 
 type TransitionPhase =
   | 'idle'
@@ -56,7 +61,8 @@ export default function App() {
   );
   const [chosenSlice, setChosenSlice] = useState<PortfolioCategoryId | null>(null);
 
-  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const tensReelRef = useRef<HTMLDivElement | null>(null);
+  const unitsReelRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
   const clearTimers = useCallback(() => {
@@ -272,9 +278,16 @@ export default function App() {
     trackPortfolioEvent('click_dialogue_telegram');
   }, []);
 
-  const handleProgressChange = useCallback((progress: number) => {
-    if (progressFillRef.current) {
-      progressFillRef.current.style.transform = `scaleX(${Math.max(0.06, progress).toFixed(4)})`;
+  const handleContinuousFrameChange = useCallback((floatIndex: number) => {
+    const { tensOffsetPx, unitsOffsetPx } = computeFilmCounterWheelOffsets(
+      floatIndex,
+      FILM_COUNTER_DIGIT_HEIGHT_PX
+    );
+    if (tensReelRef.current) {
+      tensReelRef.current.style.transform = `translate3d(0, ${tensOffsetPx}px, 0)`;
+    }
+    if (unitsReelRef.current) {
+      unitsReelRef.current.style.transform = `translate3d(0, ${unitsOffsetPx}px, 0)`;
     }
   }, []);
 
@@ -338,10 +351,6 @@ export default function App() {
       ? 'optical-layer optical-layer--info-entering'
       : 'optical-layer optical-layer--info-active';
 
-  const formattedCounter = `${String(currentIndex + 1).padStart(2, '0')} / ${String(
-    Math.max(1, activeWorks.length)
-  ).padStart(2, '0')}`;
-
   const isImmersiveExitMode =
     (activeView === 'gallery' && transitionPhase !== 'ribbon-to-cover') ||
     (activeView === 'info' && transitionPhase !== 'info-to-cover') ||
@@ -403,15 +412,15 @@ export default function App() {
                   categoryKey={selectedCategory}
                   isActive={activeView === 'gallery' && transitionPhase === 'idle'}
                   onActiveIndexChange={setCurrentIndex}
-                  onProgressChange={handleProgressChange}
+                  onContinuousFrameChange={handleContinuousFrameChange}
                 />
               )}
             </div>
 
-            {/* Centered editorial caption + quiet progress hairline */}
+            {/* Centered editorial caption + minimalist scroll-coupled analog film frame counter */}
             <div
               data-testid="photo-caption"
-              className="mt-4 flex h-[74px] w-full max-w-[640px] shrink-0 flex-col items-center justify-start px-5 text-center sm:mt-5 sm:h-[68px]"
+              className="mt-4 flex h-[78px] w-full max-w-[640px] shrink-0 flex-col items-center justify-start px-5 text-center sm:mt-5 sm:h-[74px]"
             >
               <div className="flex min-h-[38px] flex-col items-center">
                 {activeWork && (activeWork.title || captionSubtitleLine) && (
@@ -433,21 +442,13 @@ export default function App() {
                 )}
               </div>
 
-              <div className="mt-2.5 flex w-[min(240px,62vw)] items-center gap-3">
-                <div className="relative h-px flex-1 overflow-hidden bg-[#2B2522]/12">
-                  <div
-                    ref={progressFillRef}
-                    className="absolute inset-0 origin-left bg-[#2B2522]/55"
-                    style={{ transform: 'scaleX(0.1)' }}
-                  />
-                </div>
-                <span
-                  data-testid="ribbon-counter"
-                  className="min-w-[40px] text-right text-[9.5px] tracking-[0.14em] text-[#766D66] tabular-nums"
-                >
-                  {formattedCounter}
-                </span>
-              </div>
+              <FilmFrameCounter
+                key={selectedCategory}
+                totalFrames={activeWorks.length}
+                activeIndex={currentIndex}
+                tensReelRef={tensReelRef}
+                unitsReelRef={unitsReelRef}
+              />
             </div>
           </div>
         )}

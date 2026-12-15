@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clampValue,
+  computeContinuousFramePosition,
   computeCoverFrameSize,
+  computeFilmCounterWheelOffsets,
   computeParallaxShiftPx,
   computeRibbonCardSize,
   computeThrowDistance,
@@ -65,4 +67,28 @@ test('computeParallaxShiftPx stays bounded and zero at viewport center', () => {
   assert.ok(computeParallaxShiftPx(1440, 720, 1440, 22) < 0);
   assert.ok(computeParallaxShiftPx(0, 720, 1440, 22) > 0);
   assert.equal(clampValue(10, 20, 5), 20);
+});
+
+test('computeContinuousFramePosition interpolates smoothly between card centers and clamps at ends', () => {
+  const centers = [400, 1000, 1600];
+  assert.equal(computeContinuousFramePosition(centers, 100), 0);
+  assert.equal(computeContinuousFramePosition(centers, 400), 0);
+  assert.equal(computeContinuousFramePosition(centers, 700), 0.5);
+  assert.equal(computeContinuousFramePosition(centers, 1300), 1.5);
+  assert.equal(computeContinuousFramePosition(centers, 2200), 2);
+});
+
+test('computeFilmCounterWheelOffsets keeps tens steady on 01..09 and engages smoothly across 09->10', () => {
+  const atFrame1 = computeFilmCounterWheelOffsets(0, 22);
+  assert.deepEqual(atFrame1, { tensOffsetPx: 0, unitsOffsetPx: 0 });
+
+  const atFrame5 = computeFilmCounterWheelOffsets(4, 22);
+  assert.deepEqual(atFrame5, { tensOffsetPx: 0, unitsOffsetPx: -88 });
+
+  const midway9To10 = computeFilmCounterWheelOffsets(8.5, 22);
+  assert.ok(midway9To10.tensOffsetPx < 0 && midway9To10.tensOffsetPx > -22);
+  assert.equal(midway9To10.unitsOffsetPx, -187);
+
+  const atFrame10 = computeFilmCounterWheelOffsets(9, 22);
+  assert.deepEqual(atFrame10, { tensOffsetPx: -22, unitsOffsetPx: -198 });
 });
