@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AUTHOR_PROFILE } from '../data/portfolio';
 import { trackPortfolioEvent } from '../utils/analytics';
 import { buildEditorialWordTokens } from '../utils/editorialReveal';
+import { LedTickerPlate } from './LedTickerPlate';
 
 interface RecognitionEntry {
   label: string;
@@ -91,10 +92,7 @@ export function InfoView() {
     const contactHeadingDelay = recognitionNote.nextDelayMs + 45;
     const contactEmailDelay = contactHeadingDelay + 55;
     const contactTelegramDelay = contactEmailDelay + 55;
-    const contactOffer = buildEditorialWordTokens(
-      'Available worldwide for commissions, archival prints & licensing.',
-      { startDelayMs: contactTelegramDelay + 55, stepMs: 13 }
-    );
+    const contactOfferDelay = contactTelegramDelay + 55;
 
     return {
       paragraphs,
@@ -104,7 +102,7 @@ export function InfoView() {
       contactHeadingDelay,
       contactEmailDelay,
       contactTelegramDelay,
-      contactOfferTokens: contactOffer.tokens,
+      contactOfferDelay,
     };
   }, []);
 
@@ -209,7 +207,7 @@ export function InfoView() {
         </div>
 
         {/* Act III — Contact & Availability */}
-        <div className="mt-8 flex flex-col items-center sm:mt-10">
+        <div className="mt-8 flex w-full flex-col items-center sm:mt-10">
           <h2
             className={`font-ui text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#2B2522] sm:text-[10px] ${wordClass}`}
             style={
@@ -220,7 +218,7 @@ export function InfoView() {
           >
             Contact
           </h2>
-          <div className="font-editorial mt-2.5 flex flex-col items-center sm:mt-3">
+          <div className="font-editorial mt-2.5 flex w-full flex-col items-center sm:mt-3">
             <a
               href={`mailto:${AUTHOR_PROFILE.email}`}
               onClick={() => trackPortfolioEvent('click_contact_email')}
@@ -247,23 +245,17 @@ export function InfoView() {
             >
               Telegram {AUTHOR_PROFILE.telegramHandle}
             </a>
-            <p className="font-editorial mt-1.5 text-[15px] italic leading-[1.45] text-[#6E655E] sm:text-[16px]">
-              {timeline.contactOfferTokens.map((token, idx) => (
-                <Fragment key={idx}>
-                  <span
-                    className={wordClass}
-                    style={
-                      fontsReady
-                        ? { animationDelay: `${token.delayMs}ms` }
-                        : undefined
-                    }
-                  >
-                    {token.text}
-                  </span>
-                  {token.trailingSpace ? ' ' : ''}
-                </Fragment>
-              ))}
-            </p>
+            <LedTickerPlate
+              message="AVAILABLE WORLDWIDE FOR COMMISSIONS, ARCHIVAL PRINTS & LICENSING   ·   "
+              ariaLabel="Available worldwide for commissions, archival prints and licensing."
+              stepMs={72}
+              className={`mt-3.5 ${wordClass}`}
+              style={
+                fontsReady
+                  ? { animationDelay: `${timeline.contactOfferDelay}ms` }
+                  : undefined
+              }
+            />
           </div>
         </div>
       </div>

@@ -60,9 +60,6 @@ export default function App() {
     initialRoute.activeView === 'cover' ? 'cover-entering' : 'idle'
   );
   const [chosenSlice, setChosenSlice] = useState<PortfolioCategoryId | null>(null);
-  const [coverRevealed, setCoverRevealed] = useState<boolean>(
-    initialRoute.activeView !== 'cover'
-  );
 
   const tensReelRef = useRef<HTMLDivElement | null>(null);
   const unitsReelRef = useRef<HTMLDivElement | null>(null);
@@ -84,7 +81,6 @@ export default function App() {
 
   // Trigger the optical focus-in only once all 3 cover photographs are decoded
   const handleCoverReady = useCallback(() => {
-    setCoverRevealed(true);
     const raf1 = window.requestAnimationFrame(() => {
       const raf2 = window.requestAnimationFrame(() => {
         setTransitionPhase((prev) => (prev === 'cover-entering' ? 'idle' : prev));
@@ -128,18 +124,15 @@ export default function App() {
     void document.fonts.load('italic 400 16px "Cormorant Garamond"');
   }, []);
 
-  // Quietly warm all portfolio AVIF/WebP images AFTER the cover entrance settles
-  // so background network/decode work never competes with the initial focus-in
+  // Quietly warm all portfolio AVIF/WebP images right after initial paint so entering any series feels instant on mobile & desktop
   useEffect(() => {
-    if (!coverRevealed) return;
-    const delayMs = initialRoute.activeView === 'cover' ? 850 : 350;
     const timer = window.setTimeout(() => {
       preloadAllPortfolioWorks(selectedCategory);
-    }, delayMs);
+    }, 350);
     return () => window.clearTimeout(timer);
-    // Run once after initial cover reveal settles
+    // Run once on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coverRevealed]);
+  }, []);
 
   const routeSeoMeta = useMemo(
     () => resolveRouteSeoMetadata({ activeView, category: selectedCategory }),
