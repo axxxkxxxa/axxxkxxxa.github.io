@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { PHOTO_CAPTIONS } from './src/data/captions';
+import { GENERATED_MEDIA_LIST } from './src/data/generatedMedia';
 import { comparePhotoStems } from './src/utils/photoDiscovery';
 
 type CategorySlug = 'close-focus' | 'outdoor' | 'fantasy';
@@ -142,10 +143,21 @@ function discoverBuildPhotos(rootDir: string): Record<CategorySlug, DiscoveredBu
   return result;
 }
 
-function buildResponsivePreloadTag(photo: DiscoveredBuildPhoto): string {
+const GENERATED_MEDIA_BY_KEY = new Map(
+  GENERATED_MEDIA_LIST.map((item) => [item.key, item])
+);
+
+function buildResponsivePreloadTag(
+  photo: DiscoveredBuildPhoto,
+  imageSizes: string
+): string {
   const stem = photo.filename.replace(/\.[^.]+$/, '');
-  const srcSet = `/photos/640/${stem}.webp 640w, /photos/1200/${stem}.webp 1200w, /photos/1920/${stem}.webp 1920w`;
-  return `    <link rel="preload" as="image" href="${escapeHtml(`/photos/1200/${stem}.webp`)}" imagesrcset="${escapeHtml(srcSet)}" imagesizes="(max-width: 640px) 92vw, (max-width: 1024px) 75vw, 900px" fetchpriority="high" />`;
+  const media = GENERATED_MEDIA_BY_KEY.get(`${photo.category}/${stem}`);
+  if (media?.avifSrcSet) {
+    return `    <link rel="preload" as="image" type="image/avif" imagesrcset="${escapeHtml(media.avifSrcSet)}" imagesizes="${escapeHtml(imageSizes)}" fetchpriority="high" />`;
+  }
+  const fallbackSrcSet = `/photos/640/${stem}.webp 640w, /photos/1200/${stem}.webp 1200w, /photos/1920/${stem}.webp 1920w`;
+  return `    <link rel="preload" as="image" href="${escapeHtml(`/photos/1200/${stem}.webp`)}" imagesrcset="${escapeHtml(fallbackSrcSet)}" imagesizes="${escapeHtml(imageSizes)}" fetchpriority="high" />`;
 }
 
 function buildPersonEntity() {
@@ -469,7 +481,9 @@ export default defineConfig(() => {
             );
           if (triptychCoverPhotos.length > 0) {
             const preloadTags = triptychCoverPhotos
-              .map((photo) => buildResponsivePreloadTag(photo))
+              .map((photo) =>
+                buildResponsivePreloadTag(photo, '(max-width: 767px) 48vw, 480px')
+              )
               .join('\n');
             homeHtml = homeHtml.replace('</head>', `${preloadTags}\n  </head>`);
           }
@@ -531,7 +545,7 @@ export default defineConfig(() => {
             if (leadPhoto) {
               routeHtml = routeHtml.replace(
                 '</head>',
-                `${buildResponsivePreloadTag(leadPhoto)}\n  </head>`
+                `${buildResponsivePreloadTag(leadPhoto, '(max-width: 767px) 82vw, 62vw')}\n  </head>`
               );
             }
 

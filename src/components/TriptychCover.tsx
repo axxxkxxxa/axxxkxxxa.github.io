@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getWorksByCategory,
   type PhotoWork,
@@ -10,6 +10,7 @@ import { computeCoverFrameSize } from '../utils/ribbonPhysics';
 interface TriptychCoverProps {
   onSelectCategory: (category: PortfolioCategoryId) => void;
   chosenCategory: PortfolioCategoryId | null;
+  onReady?: () => void;
 }
 
 interface TriptychSliceSpec {
@@ -30,6 +31,8 @@ const COVER_KEYS: Record<PortfolioCategoryId, string> = {
     'fantasy/01-surreal-fine-art-photography-stone-chalice-egg-yolk-karina-aleksandrova',
 };
 
+const COVER_READY_TIMEOUT_MS = 1200;
+
 function readViewportSize(): { width: number; height: number } {
   if (typeof window === 'undefined') {
     return { width: 1440, height: 900 };
@@ -37,16 +40,74 @@ function readViewportSize(): { width: number; height: number } {
   return { width: window.innerWidth, height: window.innerHeight };
 }
 
+function waitForImageDecoded(img: HTMLImageElement): Promise<void> {
+  return new Promise((resolve) => {
+    const finishDecode = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => undefined).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+
+    if (img.complete && img.naturalWidth > 0) {
+      finishDecode();
+      return;
+    }
+
+    const onDone = () => {
+      img.removeEventListener('load', onDone);
+      img.removeEventListener('error', onDone);
+      finishDecode();
+    };
+    img.addEventListener('load', onDone, { once: true });
+    img.addEventListener('error', onDone, { once: true });
+  });
+}
+
 export function TriptychCover({
   onSelectCategory,
   chosenCategory,
+  onReady,
 }: TriptychCoverProps) {
   const [viewport, setViewport] = useState(readViewportSize);
+  const imgRefs = useRef<Array<HTMLImageElement | null>>([]);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   useEffect(() => {
     const onResize = () => setViewport(readViewportSize());
     window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Wait until all 3 cover photographs are fully loaded and GPU-decoded before
+  // starting the optical focus-in animation (with a 1.2s fallback on slow networks)
+  useEffect(() => {
+    let cancelled = false;
+    let settled = false;
+
+    const signalReady = () => {
+      if (cancelled || settled) return;
+      settled = true;
+      onReadyRef.current?.();
+    };
+
+    const timeoutId = window.setTimeout(signalReady, COVER_READY_TIMEOUT_MS);
+    const images = imgRefs.current.filter(
+      (el): el is HTMLImageElement => el !== null
+    );
+
+    if (images.length === 0) {
+      signalReady();
+    } else {
+      void Promise.all(images.map(waitForImageDecoded)).then(signalReady);
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
   }, []);
 
   const frameSize = useMemo(
@@ -92,7 +153,7 @@ export function TriptychCover({
           height: `${frameSize.height}px`,
         }}
       >
-        {slices.map((slice) => {
+        {slices.map((slice, index) => {
           const work = slice.work;
           const isChosen = chosenCategory === slice.category;
 
@@ -108,15 +169,6 @@ export function TriptychCover({
               data-chosen={isChosen ? 'true' : 'false'}
               data-testid={`triptych-slice-${slice.category}`}
               className={`triptych-slice ${slice.slotClass}`}
-              style={
-                work
-                  ? {
-                      backgroundImage: `url("${work.lqip}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                    }
-                  : undefined
-              }
             >
               {work && (
                 <picture className="pointer-events-none block h-full w-full">
@@ -131,6 +183,9 @@ export function TriptychCover({
                     sizes="(max-width: 767px) 48vw, 480px"
                   />
                   <img
+                    ref={(el) => {
+                      imgRefs.current[index] = el;
+                    }}
                     src={work.src}
                     alt={work.alt}
                     width={work.width}

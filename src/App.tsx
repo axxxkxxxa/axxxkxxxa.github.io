@@ -60,34 +60,39 @@ export default function App() {
     initialRoute.activeView === 'cover' ? 'cover-entering' : 'idle'
   );
   const [chosenSlice, setChosenSlice] = useState<PortfolioCategoryId | null>(null);
+  const [coverRevealed, setCoverRevealed] = useState<boolean>(
+    initialRoute.activeView !== 'cover'
+  );
 
   const tensReelRef = useRef<HTMLDivElement | null>(null);
   const unitsReelRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
+  const revealRafsRef = useRef<number[]>([]);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) {
       window.clearTimeout(id);
     }
     timersRef.current = [];
+    for (const rafId of revealRafsRef.current) {
+      window.cancelAnimationFrame(rafId);
+    }
+    revealRafsRef.current = [];
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  // Softly focus the Triptych Cover into sharpness on initial site arrival
-  useEffect(() => {
-    if (initialRoute.activeView !== 'cover') return;
-    let raf2 = 0;
+  // Trigger the optical focus-in only once all 3 cover photographs are decoded
+  const handleCoverReady = useCallback(() => {
+    setCoverRevealed(true);
     const raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
+      const raf2 = window.requestAnimationFrame(() => {
         setTransitionPhase((prev) => (prev === 'cover-entering' ? 'idle' : prev));
       });
+      revealRafsRef.current.push(raf2);
     });
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
-    };
-  }, [initialRoute.activeView]);
+    revealRafsRef.current.push(raf1);
+  }, []);
 
   const activeWorks = useMemo(
     () => getWorksByCategory(selectedCategory),
@@ -123,16 +128,18 @@ export default function App() {
     void document.fonts.load('italic 400 16px "Cormorant Garamond"');
   }, []);
 
-  // Quietly warm all portfolio AVIF/WebP images after initial cover paint so scrolling
-  // far down any ribbon or switching categories is instantaneous with zero unloaded gaps
+  // Quietly warm all portfolio AVIF/WebP images AFTER the cover entrance settles
+  // so background network/decode work never competes with the initial focus-in
   useEffect(() => {
+    if (!coverRevealed) return;
+    const delayMs = initialRoute.activeView === 'cover' ? 850 : 350;
     const timer = window.setTimeout(() => {
       preloadAllPortfolioWorks(selectedCategory);
-    }, 350);
+    }, delayMs);
     return () => window.clearTimeout(timer);
-    // Run once after initial mount with the initial route category prioritized
+    // Run once after initial cover reveal settles
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [coverRevealed]);
 
   const routeSeoMeta = useMemo(
     () => resolveRouteSeoMetadata({ activeView, category: selectedCategory }),
@@ -390,6 +397,7 @@ export default function App() {
             <TriptychCover
               onSelectCategory={handleEnterSeriesFromCover}
               chosenCategory={chosenSlice}
+              onReady={handleCoverReady}
             />
           </div>
         )}

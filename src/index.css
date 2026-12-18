@@ -726,6 +726,8 @@ body {
 
 .triptych-frame {
   box-shadow: 0 26px 56px -34px rgba(43, 37, 34, 0.26);
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 
 /*
@@ -787,7 +789,7 @@ body {
   transition:
     transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 480ms ease;
-  will-change: transform, filter;
+  will-change: transform;
   pointer-events: none;
 }
 
